@@ -4,12 +4,13 @@
 #include <string.h>
 #include <unistd.h>
 #include <pthread.h>
+#include <stdint.h>
 
 static StorageServerInfo storage_servers[MAX_CONNECTIONS];
 static int server_count = 0;
 
-// Function to handle each client connection in a new thread
-void *handle_server(void *socket_desc) {
+// Function to handle each storage server connection in a new thread
+void *handle_storage_server(void *socket_desc) {
     int sock = *(int *)socket_desc;
     free(socket_desc); // Free dynamically allocated memory
 
@@ -28,13 +29,17 @@ void *handle_server(void *socket_desc) {
         printf("Maximum storage servers reached.\n");
     }
 
+    // Send initial message to identify as a storage server
+    const char *initial_message = "STORAGE_SERVER";
+    send(sock, initial_message, strlen(initial_message), 0);
+    
     close(sock);
     return NULL;
 }
 
 // Function to initialize the Naming Server
 int start_naming_server(int port) {
-    int server_fd, new_socket;
+    int server_fd;
     struct sockaddr_in address;
     int opt = 1;
     int addrlen = sizeof(address);
@@ -69,33 +74,35 @@ int start_naming_server(int port) {
     }
 
     printf("Naming Server initialized on port %d\n", port);
-
-    while(1) {
-        new_socket = accept(server_fd, (struct sockaddr *)&address, (socklen_t*)&addrlen);
-        if (new_socket < 0) {
-            perror("accept");
-            //continue;
-	    break;
-        }
-
-        printf("ehheh");     // Allocate memory for the socket descriptor
-        int *new_sock = malloc(1);
-        *new_sock = new_socket;
-
-        // Create a new thread for each client
-        pthread_t thread_id;
-        if (pthread_create(&thread_id, NULL, handle_server, (void *)new_sock) < 0) {
-            perror("Could not create thread");
-            free(new_sock); // Free memory if thread creation fails
-        }
-	printf("hello");
-	break;
-    }
     return server_fd;
 }
 
+// Function to accept storage server connections
+void start_accepting_storage_servers(int storage_server_socket_fd) {
+    struct sockaddr_in address;
+    int addrlen = sizeof(address);
+    pthread_t thread_id;
 
-//include "naming_server.h"
+    printf("Naming Server is now accepting storage servers...\n");
+
+    while (1) {
+        int new_socket = accept(storage_server_socket_fd, (struct sockaddr *)&address, (socklen_t*)&addrlen);
+        if (new_socket < 0) {
+            perror("accept");
+            continue;
+        }
+
+        int *new_sock = malloc(sizeof(int));
+        *new_sock = new_socket;
+
+        if (pthread_create(&thread_id, NULL, handle_storage_server, (void *)new_sock) < 0) {
+            perror("Could not create thread");
+            free(new_sock);
+        }
+
+        pthread_detach(thread_id);
+    }
+}
 
 // Thread function to handle individual client connections
 void *handle_client(void *arg) {
@@ -114,7 +121,7 @@ void *handle_client(void *arg) {
         printf("Received message from client: %s\n", buffer);
 
         // Send back the response
-        write(client_conn->socket_fd, "Acknowledged", strlen("Acknowledged"));
+        //write(client_conn->socket_fd, "Acknowledged", strlen("Acknowledged"));
     }
 
     // Close the connection when done
@@ -126,7 +133,7 @@ void *handle_client(void *arg) {
 }
 
 // Function to initialize and start accepting client connections
-void start_accepting_clients(int server_socket_fd) {
+void start_accepting_clients(int client_socket_fd) {
     struct sockaddr_in client_addr;
     socklen_t client_len = sizeof(client_addr);
     pthread_t client_thread;
@@ -142,7 +149,7 @@ void start_accepting_clients(int server_socket_fd) {
         }
 
         // Accept a new client connection
-        client_conn->socket_fd = accept(server_socket_fd, (struct sockaddr *)&client_addr, &client_len);
+        client_conn->socket_fd = accept(client_socket_fd, (struct sockaddr *)&client_addr, &client_len);
         if (client_conn->socket_fd < 0) {
             perror("Failed to accept client connection");
             free(client_conn);
@@ -164,27 +171,39 @@ void start_accepting_clients(int server_socket_fd) {
     }
 }
 
-
 int main(int argc, char *argv[]) {
-    if (argc != 2) {
-        fprintf(stderr, "Usage: %s <port>\n", argv[0]);
+    if (argc != 3) {
+        fprintf(stderr, "Usage: %s <client_port> <storage_server_port>\n", argv[0]);
         exit(EXIT_FAILURE);
     }
 
-    int port = atoi(argv[1]);
-    int server_socket_fd;
+    int client_port = atoi(argv[1]);
+    int storage_server_port = atoi(argv[2]);
 
-    // Initialize the Naming Server socket
-     server_socket_fd=start_naming_server(port);
+    // Initialize the Naming Server sockets
+    int client_socket_fd = start_naming_server(client_port);
+    int storage_server_socket_fd = start_naming_server(storage_server_port);
 
-    // Start accepting clients
-    printf("hiii");
-    start_accepting_clients(server_socket_fd);
+    // Start accepting clients and storage servers
+    pthread_t client_thread, storage_server_thread;
 
-    // Close server socket after use
-    close(server_socket_fd);
+    if (pthread_create(&client_thread, NULL, (void *)start_accepting_clients, (void *)(intptr_t)client_socket_fd) != 0) {
+        perror("Failed to create thread for accepting clients");
+        exit(EXIT_FAILURE);
+    }
+
+    if (pthread_create(&storage_server_thread, NULL, (void *)start_accepting_storage_servers, (void *)(intptr_t)storage_server_socket_fd) != 0) {
+        perror("Failed to create thread for accepting storage servers");
+        exit(EXIT_FAILURE);
+    }
+
+    // Wait for threads to finish (they won't in this infinite loop scenario)
+    pthread_join(client_thread, NULL);
+    pthread_join(storage_server_thread, NULL);
+
+    // Close server sockets after use
+    close(client_socket_fd);
+    close(storage_server_socket_fd);
 
     return 0;
-
 }
-
