@@ -27,76 +27,34 @@ void connect_to_server(const char *ip, int port, int *sock) {
         perror("Connection failed");
         exit(EXIT_FAILURE);
     }
-    const char *initial_message = "CLIENT";
-    send(*sock, initial_message, strlen(initial_message), 0);
+    //const char *initial_message = "CLIENT\n";
+    //send(*sock, initial_message, strlen(initial_message), 0);
 }
 
-void read_file(const char *ns_ip, int ns_port, const char *file_path) {
-    int sock;
-    connect_to_server(ns_ip, ns_port, &sock);
-
+void read_file(int sock, const char *file_path) {
     char request[BUFFER_SIZE];
     snprintf(request, sizeof(request), "READ %s", file_path);
+    printf("commadn sent to ns is %s\n",request);
     send(sock, request, strlen(request), 0);
 
-    char response[BUFFER_SIZE];
-    int bytes_received = recv(sock, response, sizeof(response), 0);
-    if (bytes_received > 0) {
-        response[bytes_received] = '\0';
-        printf("Response from NS: %s\n", response);
-
-        // Assuming response contains IP and Port of SS
-        char ss_ip[BUFFER_SIZE];
-        int ss_port;
-        sscanf(response, "IP: %s Port: %d", ss_ip, &ss_port);
-
-        close(sock);
-
-        //connect_to_server(ss_ip, ss_port, &sock);
-
-        // send(sock, request, strlen(request), 0);
-        // while ((bytes_received = recv(sock, response, sizeof(response), 0)) > 0) {
-        //     response[bytes_received] = '\0';
-        //     printf("%s", response);
-        // }
-    }
-
-    close(sock);
+    FILEINFO  file_info;
+     int bytes_received;
+     read(sock, &file_info, sizeof(file_info));
+    // while ((bytes_received = recv(sock, response, sizeof(response), 0)) > 0) {
+    //     response[bytes_received] = '\0';
+    //     //printf("%s", response);
+    // }
+    printf("File Info: %s%s%d\n", file_info.file_path,file_info.ip,file_info.port_client);
 }
 
-void write_file(const char *ns_ip, int ns_port, const char *file_path, const char *data) {
-    int sock;
-    connect_to_server(ns_ip, ns_port, &sock);
-
+void write_file(int sock, const char *file_path, const char *data) {
     char request[BUFFER_SIZE];
     snprintf(request, sizeof(request), "WRITE %s", file_path);
     send(sock, request, strlen(request), 0);
-
-    char response[BUFFER_SIZE];
-    int bytes_received = recv(sock, response, sizeof(response), 0);
-    if (bytes_received > 0) {
-        response[bytes_received] = '\0';
-        printf("Response from NS: %s\n", response);
-
-        // Assuming response contains IP and Port of SS
-        char ss_ip[BUFFER_SIZE];
-        int ss_port;
-        sscanf(response, "IP: %s Port: %d", ss_ip, &ss_port);
-
-        close(sock);
-        connect_to_server(ss_ip, ss_port, &sock);
-
-        send(sock, request, strlen(request), 0);
-        send(sock, data, strlen(data), 0);
-    }
-
-    close(sock);
+    send(sock, data, strlen(data), 0);
 }
 
-void get_file_info(const char *ns_ip, int ns_port, const char *file_path) {
-    int sock;
-    connect_to_server(ns_ip, ns_port, &sock);
-
+void get_file_info(int sock, const char *file_path) {
     char request[BUFFER_SIZE];
     snprintf(request, sizeof(request), "INFO %s", file_path);
     send(sock, request, strlen(request), 0);
@@ -113,7 +71,6 @@ void get_file_info(const char *ns_ip, int ns_port, const char *file_path) {
         sscanf(response, "IP: %s Port: %d", ss_ip, &ss_port);
 
         close(sock);
-        
         connect_to_server(ss_ip, ss_port, &sock);
 
         send(sock, request, strlen(request), 0);
@@ -123,47 +80,22 @@ void get_file_info(const char *ns_ip, int ns_port, const char *file_path) {
             printf("File Info: %s\n", response);
         }
     }
-
-    close(sock);
 }
 
-void stream_audio_file(const char *ns_ip, int ns_port, const char *file_path) {
-    int sock;
-    connect_to_server(ns_ip, ns_port, &sock);
-
+void stream_audio_file(int sock, const char *file_path) {
     char request[BUFFER_SIZE];
     snprintf(request, sizeof(request), "STREAM %s", file_path);
     send(sock, request, strlen(request), 0);
 
     char response[BUFFER_SIZE];
-    int bytes_received = recv(sock, response, sizeof(response), 0);
-    if (bytes_received > 0) {
+    int bytes_received;
+    while ((bytes_received = recv(sock, response, sizeof(response), 0)) > 0) {
         response[bytes_received] = '\0';
-        printf("Response from NS: %s\n", response);
-
-        // Assuming response contains IP and Port of SS
-        char ss_ip[BUFFER_SIZE];
-        int ss_port;
-        sscanf(response, "IP: %s Port: %d", ss_ip, &ss_port);
-
-        close(sock);
-        connect_to_server(ss_ip, ss_port, &sock);
-
-        send(sock, request, strlen(request), 0);
-        while ((bytes_received = recv(sock, response, sizeof(response), 0)) > 0) {
-            // Here you would typically send the data to a music player
-            // For simplicity, we just print the received data
-            fwrite(response, 1, bytes_received, stdout);
-        }
+        printf("%s", response);
     }
-
-    close(sock);
 }
 
-void create_file(const char *ns_ip, int ns_port, const char *file_path, const char *file_name) {
-    int sock;
-    connect_to_server(ns_ip, ns_port, &sock);
-
+void create_file(int sock, const char *file_path, const char *file_name) {
     char request[BUFFER_SIZE];
     snprintf(request, sizeof(request), "CREATE %s %s", file_path, file_name);
     send(sock, request, strlen(request), 0);
@@ -174,14 +106,9 @@ void create_file(const char *ns_ip, int ns_port, const char *file_path, const ch
         response[bytes_received] = '\0';
         printf("Response from NS: %s\n", response);
     }
-
-    close(sock);
 }
 
-void copy_file(const char *ns_ip, int ns_port, const char *source_path, const char *dest_path) {
-    int sock;
-    connect_to_server(ns_ip, ns_port, &sock);
-
+void copy_file(int sock, const char *source_path, const char *dest_path) {
     char request[BUFFER_SIZE];
     snprintf(request, sizeof(request), "COPY %s %s", source_path, dest_path);
     send(sock, request, strlen(request), 0);
@@ -192,8 +119,6 @@ void copy_file(const char *ns_ip, int ns_port, const char *source_path, const ch
         response[bytes_received] = '\0';
         printf("Response from NS: %s\n", response);
     }
-
-    close(sock);
 }
 int print_usage(char *program_name) {
     printf("Usage: %s <ns_ip> <ns_port> <command> [args]\n", program_name);
@@ -205,65 +130,86 @@ int print_usage(char *program_name) {
     printf("  create <file_path> <file_name>\n");
     printf("  copy <source_path> <dest_path>\n");
 }
+
+
 int main(int argc, char *argv[]) {
-    if (argc < 4) {
+    if (argc < 3) {
         print_usage(argv[0]);
         return EXIT_FAILURE;
     }
 
     const char *ns_ip = argv[1];
     int ns_port = atoi(argv[2]);
-    const char *command = argv[3];
+    char command[BUFFER_SIZE];
 
-    if (strcmp(command, "read") == 0) {
-        if (argc != 5) {
+    int sock;
+    printf("Connecting to Naming Server\n");
+    connect_to_server(ns_ip, ns_port, &sock);
+    printf("Connected to Naming Server\n");
+    while(1){
+        printf("Enter command: ");
+        if (fgets(command, sizeof(command), stdin) != NULL) {
+            command[strcspn(command, "\n")] = '\0'; // Remove newline character
+        }
+        printf("command is %s\n",command);
+        if (strncmp(command, "read",4) == 0) {
+            char *token = strtok(command, " ");
+            char *args[BUFFER_SIZE];
+            int i = 0;
+
+            while (token != NULL) {
+                args[i++] = token;
+                token = strtok(NULL, " ");
+            }
+            args[i] = NULL;
+            printf("%d\n\n",i);
+            if (i != 2) {
+                print_usage(argv[0]);
+                return EXIT_FAILURE;
+            }
+            const char *file_path = args[1];
+            read_file(sock, file_path);
+        } else if (strcmp(command, "write") == 0) {
+            
+
+            const char *file_path = argv[4];
+            const char *data = argv[5];
+            write_file(sock, file_path, data);
+        } else if (strcmp(command, "info") == 0) {
+            if (argc != 5) {
+                print_usage(argv[0]);
+                return EXIT_FAILURE;
+            }
+            const char *file_path = argv[4];
+            get_file_info(sock, file_path);
+        } else if (strcmp(command, "stream") == 0) {
+            if (argc != 5) {
+                print_usage(argv[0]);
+                return EXIT_FAILURE;
+            }
+            const char *file_path = argv[4];
+            stream_audio_file(sock, file_path);
+        } else if (strcmp(command, "create") == 0) {
+            if (argc != 6) {
+                print_usage(argv[0]);
+                return EXIT_FAILURE;
+            }
+            const char *file_path = argv[4];
+            const char *file_name = argv[5];
+            create_file(sock, file_path, file_name);
+        } else if (strcmp(command, "copy") == 0) {
+            if (argc != 6) {
+                print_usage(argv[0]);
+                return EXIT_FAILURE;
+            }
+            const char *source_path = argv[4];
+            const char *dest_path = argv[5];
+            copy_file(sock, source_path, dest_path);
+        } else {
             print_usage(argv[0]);
             return EXIT_FAILURE;
         }
-        const char *file_path = argv[4];
-        read_file(ns_ip, ns_port, file_path);
-    } else if (strcmp(command, "write") == 0) {
-        if (argc != 6) {
-            print_usage(argv[0]);
-            return EXIT_FAILURE;
-        }
-        const char *file_path = argv[4];
-        const char *data = argv[5];
-        write_file(ns_ip, ns_port, file_path, data);
-    } else if (strcmp(command, "info") == 0) {
-        if (argc != 5) {
-            print_usage(argv[0]);
-            return EXIT_FAILURE;
-        }
-        const char *file_path = argv[4];
-        get_file_info(ns_ip, ns_port, file_path);
-    } else if (strcmp(command, "stream") == 0) {
-        if (argc != 5) {
-            print_usage(argv[0]);
-            return EXIT_FAILURE;
-        }
-        const char *file_path = argv[4];
-        stream_audio_file(ns_ip, ns_port, file_path);
-    } else if (strcmp(command, "create") == 0) {
-        if (argc != 6) {
-            print_usage(argv[0]);
-            return EXIT_FAILURE;
-        }
-        const char *file_path = argv[4];
-        const char *file_name = argv[5];
-        create_file(ns_ip, ns_port, file_path, file_name);
-    } else if (strcmp(command, "copy") == 0) {
-        if (argc != 6) {
-            print_usage(argv[0]);
-            return EXIT_FAILURE;
-        }
-        const char *source_path = argv[4];
-        const char *dest_path = argv[5];
-        copy_file(ns_ip, ns_port, source_path, dest_path);
-    } else {
-        print_usage(argv[0]);
-        return EXIT_FAILURE;
     }
-
+    close(sock);
     return EXIT_SUCCESS;
 }

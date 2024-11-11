@@ -1,6 +1,6 @@
 #ifndef NAMING_SERVER_H
 #define NAMING_SERVER_H
-
+#define MAX_FILE_PATH_SIZE 256 
 #include <arpa/inet.h>
 
 #define MAX_CONNECTIONS 10
@@ -21,6 +21,14 @@ typedef struct {
     int port_client;
     char accessible_paths[BUFFER_SIZE]; // Simplified for example
 } StorageServerInfo;
+
+typedef struct {
+    char ip[INET_ADDRSTRLEN];
+    int port_client;
+    char file_path[MAX_FILE_PATH_SIZE]; // Simplified for example
+} FILEINFO;
+
+
 
 int start_naming_server(int port);
 void start_accepting_clients(int server_socket_fd);
