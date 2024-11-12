@@ -44,6 +44,11 @@ void process_client_command(ClientConnection *client_conn, const char *command) 
     sscanf(command, "%s %s %s", cmd, arg1, arg2);
     printf("IN THE FUNCTION !! Command: %s\n", cmd);
     FILEINFO empty_file_info;
+
+    printf(":%s:\n",cmd);
+    printf("strcmp is %d\n",strncmp(cmd, "WRITE",5));
+
+
     if (strcmp(cmd, "READ") == 0) {
         // Handle READ command
         printf("Processing READ command for file: %s\n", arg1);
@@ -63,8 +68,10 @@ void process_client_command(ClientConnection *client_conn, const char *command) 
         printf("File found at IP: %s, Port: %d\n", file_info->ip, file_info->port_client);
         send(client_conn->socket_fd, file_info, sizeof(FILEINFO), 0);
         // Implement the logic to handle READ command
-    } else if (strcmp(cmd, "WRITE") == 0) {
+        
+    } else if (strncmp(cmd, "write",5) == 0) {
         // Handle WRITE command
+        printf("Processing WRITE command for file: %s\n", command);
         printf("Processing WRITE command for file: %s\n", arg1);
         FILEINFO *file_info = find_file_info(arg1);
         if (file_info == NULL) {
@@ -73,13 +80,13 @@ void process_client_command(ClientConnection *client_conn, const char *command) 
             return;
         }
         printf("File found at IP: %s, Port: %d\n", file_info->ip, file_info->port_client);
+         send(client_conn->socket_fd, file_info, sizeof(FILEINFO), 0);
         // Implement the logic to handle WRITE command
     } else if (strcmp(cmd, "INFO") == 0) {
         // Handle INFO command
         printf("Processing INFO command for file: %s\n", arg1);
         FILEINFO *file_info = find_file_info(arg1);
         if (file_info == NULL) {
-            FILEINFO empty_file_info;
             memset(&empty_file_info, 0, sizeof(FILEINFO));
             send(client_conn->socket_fd, &empty_file_info, sizeof(FILEINFO), 0);
             return;
@@ -163,7 +170,7 @@ void process_client_command(ClientConnection *client_conn, const char *command) 
             return;
         }
 
-        printf("Connected to storage server at IP: %s, Port: %d\n", dir_info->ip, dir_info->port_client);
+        printf("Connected to storage server at IP: %s, Port: %d\n", dir_info->ip, nm_port);
         // Send the command to the storage server
         send(storage_sock, command, strlen(command), 0);
         // Receive the response from the storage server
@@ -234,7 +241,8 @@ void *handle_storage_server(void *socket_desc) {
     // Send initial message to identify as a storage server
     const char *initial_message = "STORAGE_SERVER";
     send(sock, initial_message, strlen(initial_message), 0);
-    // while(1){}
+     while(1){}
+    printf("storage server disconnected\n");
     close(sock);
     return NULL;
 }

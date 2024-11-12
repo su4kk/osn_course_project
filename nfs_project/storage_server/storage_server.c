@@ -81,10 +81,10 @@ void start_storage_server(void* params) {
     printf("Storage Server registered with Naming Server at %s:%d\n", nm_ip, nm_port);
     read(nm_sock, &CHARBUF, sizeof(BUFFER_SIZE)); // size of charbuf
     printf("\n%s\n", CHARBUF);
-    // Process requests from the Naming Server in a loop
-    // while (1) {
-    //     process_nm_request(nm_sock);
-    // }
+    //Process requests from the Naming Server in a loop
+    while (1) {
+        process_nm_request(nm_sock);
+    }
 
     close(nm_sock);
 }
@@ -127,10 +127,10 @@ void process_nm_request(int nm_sock) {
     char command[BUFFER_SIZE], arg1[BUFFER_SIZE], arg2[BUFFER_SIZE];
 
     int bytes_received = recv(nm_sock, buffer, sizeof(buffer), 0);
-    if (bytes_received <= 0) {
-        perror("Failed to receive data from Naming Server");
-        return;
-    }
+    // if (bytes_received <= 0) {
+    //     perror("Failed to receive data from Naming Server");
+    //     return;
+    // }
 
     buffer[bytes_received] = '\0';
     sscanf(buffer, "%s %s %s", command, arg1, arg2);
@@ -284,8 +284,8 @@ void client_connection(int client_port) {
         if(strncmp(buffer, "READ", 4) == 0){
             read_file(buffer+5, new_socket);
         }
-        else if(strncmp(buffer, "WRITE", 5) == 0){
-            write_file(buffer+6, buffer+6, new_socket);
+        else if(strncmp(buffer, "write", 5) == 0){
+            write_file(buffer+6,  new_socket);
         }
         else if(strncmp(buffer, "INFO", 4) == 0){
             get_file_info(buffer+5, new_socket);

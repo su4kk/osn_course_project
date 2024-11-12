@@ -8,14 +8,14 @@
 #include <unistd.h>
 #include <arpa/inet.h>
 #define MAX_FILE_PATH_SIZE 256 
-
+#define MAX_WRITE_SIZE 4096
 #define BUFFER_SIZE 256
 
 void connect_to_server(const char *ip, int port, int *sock);
 
 void read_file(int sock, const char *file_path);
 
-void write_file(int sock, const char *file_path, const char *data);
+void write_file(int sock, const char *file_path);
 
 void get_file_info(int sock, const char *file_path);
 

@@ -26,19 +26,79 @@ void read_file(const char *file_path, int client_socket) {
     close(fd);
 }
 
-void write_file(const char *file_path, const char *data, int client_socket) {
-    int fd = open(file_path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (fd < 0) {
-        perror("Failed to open file");
-        return;
+void write_file(const char *file_path, int client_socket) {
+    printf("Writing to file: %s\n", file_path);
+    char *sync_flag = strstr(file_path, " --sync");
+    char new_file_path[BUFFER_SIZE];
+    if (sync_flag != NULL) {
+        size_t path_len = sync_flag - file_path;
+        strncpy(new_file_path, file_path, path_len);
+        new_file_path[path_len] = '\0';
+        file_path = new_file_path;
+    }
+    char buffer[MAX_WRITE_SIZE];
+    ssize_t bytes_received;
+   
+    read(client_socket, buffer, sizeof(buffer)) ;
+    if (bytes_received < 0) {
+        perror("Failed to receive data from client");
+    }
+    // ssize_t bytes_written = write(client_socket, buffer, strlen(buffer));
+    // if (bytes_written < 0) {
+    //     perror("Failed to write to file");
+    // }
+    printf("%s\n", buffer);
+    if(sync_flag == NULL){
+    const char *response = "Data received for asynchronous writing";
+    send(client_socket, response, strlen(response), 0);
+    
+    for (ssize_t i = 0; i < strlen(buffer); i += CHUNK_SIZE) {
+        // Open the file for appending
+        FILE *file = fopen(file_path, "a");
+        printf("%s\n", file_path);
+        if (file == NULL) {
+            perror("Failed to open file");
+            return;
+        }
+
+        ssize_t chunk_size = (strlen(buffer) - i) < CHUNK_SIZE ? (strlen(buffer)- i) : CHUNK_SIZE;
+        printf("Writing chunk of size %ld\n", chunk_size);
+        size_t bytes_written = fwrite(buffer + i, 1, chunk_size, file);
+        if (bytes_written < chunk_size) {
+            perror("Failed to write to file");
+            fclose(file);
+            return;
+        }
+
+        // Close the file after writing each chunk
+        fclose(file);
+
+        // Wait 0.5 seconds after writing each chunk
+        usleep(500000); // 0.5 seconds
+    }
+    }
+    else{
+        const char *response = "Data received for synchronous writing";
+        send(client_socket, response, strlen(response), 0);
+        FILE *file = fopen(file_path, "a");
+        if (file == NULL) {
+            perror("Failed to open file");
+            return;
+        }
+        size_t bytes_written = fwrite(buffer, 1, strlen(buffer), file);
+        if (bytes_written < strlen(buffer)) {
+            perror("Failed to write to file");
+            fclose(file);
+            return;
+        }
+        fclose(file);
+        const char *completion_message = "Write operation completed";
+        send(client_socket, completion_message, strlen(completion_message), 0);
     }
 
-    ssize_t bytes_written = write(fd, data, strlen(data));
-    if (bytes_written < 0) {
-        perror("Failed to write to file");
-    }
-
-    close(fd);
+    printf("Data written to file: %s\n", file_path);
+    
+   // close(fd);
 }
 
 void get_file_info(const char *file_path, int client_socket) {
@@ -48,8 +108,32 @@ void get_file_info(const char *file_path, int client_socket) {
         return;
     }
 
+    char permissions[11];
+    snprintf(permissions, sizeof(permissions), "%c%c%c%c%c%c%c%c%c%c",
+             (S_ISDIR(file_stat.st_mode)) ? 'd' : '-',
+             (file_stat.st_mode & S_IRUSR) ? 'r' : '-',
+             (file_stat.st_mode & S_IWUSR) ? 'w' : '-',
+             (file_stat.st_mode & S_IXUSR) ? 'x' : '-',
+             (file_stat.st_mode & S_IRGRP) ? 'r' : '-',
+             (file_stat.st_mode & S_IWGRP) ? 'w' : '-',
+             (file_stat.st_mode & S_IXGRP) ? 'x' : '-',
+             (file_stat.st_mode & S_IROTH) ? 'r' : '-',
+             (file_stat.st_mode & S_IWOTH) ? 'w' : '-',
+             (file_stat.st_mode & S_IXOTH) ? 'x' : '-');
+
+    char time_str[20];
+    strftime(time_str, sizeof(time_str), "%b %d %H:%M", localtime(&file_stat.st_mtime));
+
     char response[BUFFER_SIZE];
-    snprintf(response, sizeof(response), "Size: %ld bytes, Permissions: %o", file_stat.st_size, file_stat.st_mode & 0777);
+    snprintf(response, sizeof(response), "%s %ld %ld %ld %ld %s %s",
+             permissions,
+             (long)file_stat.st_nlink,
+             (long)file_stat.st_uid,
+             (long)file_stat.st_gid,
+             (long)file_stat.st_size,
+             time_str,
+             file_path);
+
     send(client_socket, response, strlen(response), 0);
 }
 
