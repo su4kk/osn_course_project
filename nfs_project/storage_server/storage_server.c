@@ -11,6 +11,8 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <fcntl.h>
+#include "file_manager.c"
+#include "../common/utils.h"
 
 #define BUFFER_SIZE 256
 #define MAX_PATHS 100
@@ -21,7 +23,7 @@ char CHARBUF[BUFFER_SIZE];
 int num_paths = 0;
 
 // Function declarations
-void handle_create(int client_sock, const char *path, int is_directory);
+void handle_create(int nm_sock,  char *path1, char *path2);
 void handle_delete(int client_sock, const char *path);
 void handle_copy(int client_sock, const char *source_path, const char *dest_path);
 void process_nm_request(int nm_sock);
@@ -80,9 +82,9 @@ void start_storage_server(void* params) {
     read(nm_sock, &CHARBUF, sizeof(BUFFER_SIZE)); // size of charbuf
     printf("\n%s\n", CHARBUF);
     // Process requests from the Naming Server in a loop
-    while (1) {
-        process_nm_request(nm_sock);
-    }
+    // while (1) {
+    //     process_nm_request(nm_sock);
+    // }
 
     close(nm_sock);
 }
@@ -134,8 +136,8 @@ void process_nm_request(int nm_sock) {
     sscanf(buffer, "%s %s %s", command, arg1, arg2);
 
     if (strcmp(command, "CREATE") == 0) {
-        int is_directory = (strcmp(arg2, "DIRECTORY") == 0) ? 1 : 0;
-        handle_create(nm_sock, arg1, is_directory);
+         //int is_directory = (strcmp(arg2, "DIRECTORY") == 0) ? 1 : 0;
+        handle_create(nm_sock, arg1, arg2);
     } else if (strcmp(command, "DELETE") == 0) {
         handle_delete(nm_sock, arg1);
     } else if (strcmp(command, "COPY") == 0) {
@@ -147,19 +149,20 @@ void process_nm_request(int nm_sock) {
 }
 
 // Handle "CREATE" command to create a file or directory
-void handle_create(int nm_sock, const char *path, int is_directory) {
+void handle_create(int nm_sock,  char *path1, char *path2) {
+    char full_path[BUFFER_SIZE];
+    snprintf(full_path, sizeof(full_path), "%s/%s", path1, path2);
+    printf("Creating file: %s\n", full_path);
     int result;
-    if (is_directory) {
-        result = mkdir(path, 0777);
-    } else {
-        int file = open(path, O_CREAT | O_WRONLY, 0666);
+    
+        int file = open(full_path, O_CREAT | O_WRONLY, 0666);
         if (file >= 0) {
             close(file);
             result = 0;
         } else {
             result = -1;
         }
-    }
+    
 
     if (result == 0) {
         const char *response = "CREATE: Success\n";
@@ -273,13 +276,33 @@ void client_connection(int client_port) {
         // For simplicity, we handle it in the same thread here
         char buffer[BUFFER_SIZE];
         int bytes_read;
-        while ((bytes_read = read(new_socket, buffer, sizeof(buffer))) > 0) {
-            buffer[bytes_read] = '\0'; // Null-terminate the buffer
-            printf("Received message from client: %s\n", buffer);
-            // Process client request here
-        }
 
+        bytes_read = read(new_socket, buffer, sizeof(buffer));
+        buffer[bytes_read] = '\0'; // Null-terminate the buffer
+        printf("Received message from client: %s\n", buffer);
+        // Process client request here
+        if(strncmp(buffer, "READ", 4) == 0){
+            read_file(buffer+5, new_socket);
+        }
+        else if(strncmp(buffer, "WRITE", 5) == 0){
+            write_file(buffer+6, buffer+6, new_socket);
+        }
+        else if(strncmp(buffer, "INFO", 4) == 0){
+            get_file_info(buffer+5, new_socket);
+        }
+        else if(strncmp(buffer, "STREAM", 6) == 0){
+            stream_audio_file(buffer+7, new_socket);
+        }
+        else if(strncmp(buffer, "CREATE", 6) == 0){
+            create_file(buffer+7, buffer+7, new_socket);
+        }
+        else if(strncmp(buffer, "COPY", 4) == 0){
+            copy_file(buffer+5, buffer+5, new_socket);
+        }
+        //read_file(buffer+5, new_socket);
+        //printf("Received message from client: %s\n", buffer);
         close(new_socket);
+        break; // Exit after handling one client
     }
 
     close(server_fd);
@@ -298,7 +321,7 @@ int main(int argc, char const *argv[]) {
     read_paths_from_input();
 
     // Create threads for client connection and storage server
-    pthread_t client_thread, storage_server_thread;
+    pthread_t client_thread, storage_server_thread, nm_thread;
 
     ServerParams server_params = {nm_ip, nm_port, client_port};
 
@@ -312,6 +335,12 @@ int main(int argc, char const *argv[]) {
         exit(EXIT_FAILURE);
     }
 
+    if (pthread_create(&nm_thread, NULL, (void *)process_nm_request, (void *)(intptr_t)nm_port) != 0) {
+        perror("Failed to create thread for naming server request processing");
+        exit(EXIT_FAILURE);
+    }
+
+    pthread_join(nm_thread, NULL);
     // Wait for threads to finish (they won't in this infinite loop scenario)
     pthread_join(client_thread, NULL);
     pthread_join(storage_server_thread, NULL);

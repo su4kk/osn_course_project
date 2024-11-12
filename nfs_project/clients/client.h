@@ -24,11 +24,6 @@ void create_file(int sock, const char *file_path, const char *file_name);
 void copy_file(int sock, const char *source_path, const char *dest_path);
 int print_usage(char *program_name);
 
-typedef struct {
-    char ip[INET_ADDRSTRLEN];
-    int port_client;
-    char file_path[MAX_FILE_PATH_SIZE]; // Simplified for example
-} FILEINFO;
 
 
 

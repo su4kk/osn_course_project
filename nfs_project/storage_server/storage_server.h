@@ -5,12 +5,7 @@
 
 #define BUFFER_SIZE 256
 
-typedef struct {
-    char ip[INET_ADDRSTRLEN];
-    int port_nm;
-    int port_client;
-    char accessible_paths[BUFFER_SIZE]; // Paths that are accessible
-} StorageServerInfo;
+
 
 typedef struct {
     const char *nm_ip;

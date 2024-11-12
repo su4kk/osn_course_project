@@ -1,5 +1,5 @@
 max size of file path is 256
 file names shall not contain commas, exclaimations and other special charactes (exclucing /)
-
+No two storage servers shall have the same IP.
 Input to the storage Server:
 series of files followed by "STOP"

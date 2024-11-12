@@ -4,7 +4,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <arpa/inet.h>
-
+#include "../common/utils.h"
 #define BUFFER_SIZE 256
 
 void connect_to_server(const char *ip, int port, int *sock) {
@@ -44,7 +44,48 @@ void read_file(int sock, const char *file_path) {
     //     response[bytes_received] = '\0';
     //     //printf("%s", response);
     // }
-    printf("File Info: %s%s%d\n", file_info.file_path,file_info.ip,file_info.port_client);
+    if(file_info.port_client == 0){
+        printf("File not found\n");
+        return;
+    }
+    printf("File Info:\npath:%s\nip:%s\nport:%d\n", file_info.file_path,file_info.ip,file_info.port_client);
+    
+    
+    int ss_sock;
+    struct sockaddr_in ss_addr;
+
+    if ((ss_sock = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
+        perror("Socket creation error");
+        exit(EXIT_FAILURE);
+    }
+
+    ss_addr.sin_family = AF_INET;
+    ss_addr.sin_port = htons(file_info.port_client);
+
+    if (inet_pton(AF_INET, file_info.ip, &ss_addr.sin_addr) <= 0) {
+        perror("Invalid address/ Address not supported");
+        exit(EXIT_FAILURE);
+    }
+
+    if (connect(ss_sock, (struct sockaddr *)&ss_addr, sizeof(ss_addr)) < 0) {
+        perror("Connection to storage server failed");
+        exit(EXIT_FAILURE);
+    }
+
+    // Now you can interact with the storage server using ss_sock
+    // For example, you can request the file content
+    char file_request[BUFFER_SIZE];
+    snprintf(file_request, sizeof(file_request), "READ %s", file_info.file_path);
+    send(ss_sock, file_request, strlen(file_request), 0);
+
+    char file_content[BUFFER_SIZE];
+    int bytes_read;
+    while ((bytes_read = recv(ss_sock, file_content, sizeof(file_content), 0)) > 0) {
+        file_content[bytes_read] = '\0';
+        printf("%s", file_content);
+    }
+
+    close(ss_sock);
 }
 
 void write_file(int sock, const char *file_path, const char *data) {
@@ -82,18 +123,121 @@ void get_file_info(int sock, const char *file_path) {
     }
 }
 
+#include <stdio.h>
+#include <stdlib.h>
+#include <portaudio.h>
+#include <sndfile.h>
+
+#define FRAMES_PER_BUFFER (512)
+#define BUFFER_SIZE 256
+
+typedef struct {
+    SNDFILE *file;
+    SF_INFO info;
+    int sock;
+} AudioData;
+
+static int audioCallback(const void *inputBuffer, void *outputBuffer,
+                         unsigned long framesPerBuffer,
+                         const PaStreamCallbackTimeInfo* timeInfo,
+                         PaStreamCallbackFlags statusFlags,
+                         void *userData) {
+    AudioData *data = (AudioData*)userData;
+    sf_count_t numRead = sf_readf_float(data->file, (float*)outputBuffer, framesPerBuffer);
+    if (numRead < framesPerBuffer) {
+        return paComplete;
+    }
+    return paContinue;
+}
+
 void stream_audio_file(int sock, const char *file_path) {
     char request[BUFFER_SIZE];
     snprintf(request, sizeof(request), "STREAM %s", file_path);
     send(sock, request, strlen(request), 0);
+    
 
-    char response[BUFFER_SIZE];
-    int bytes_received;
-    while ((bytes_received = recv(sock, response, sizeof(response), 0)) > 0) {
-        response[bytes_received] = '\0';
-        printf("%s", response);
+    FILEINFO file_info;
+    read(sock, &file_info, sizeof(file_info));
+    if (file_info.port_client == 0) {
+        printf( "File not found to receive file info from naming server\n");
+        return;
     }
+    printf("File Info:\npath:%s\nip:%s\nport:%d\n", file_info.file_path, file_info.ip, file_info.port_client);
+    int ss_sock;
+    struct sockaddr_in ss_addr;
+
+    if ((ss_sock = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
+        perror("Socket creation error");
+        return;
+    }
+
+    ss_addr.sin_family = AF_INET;
+    ss_addr.sin_port = htons(file_info.port_client);
+
+    if (inet_pton(AF_INET, file_info.ip, &ss_addr.sin_addr) <= 0) {
+        perror("Invalid address/ Address not supported");
+        close(ss_sock);
+        return;
+    }
+
+    if (connect(ss_sock, (struct sockaddr *)&ss_addr, sizeof(ss_addr)) < 0) {
+        perror("Connection to storage server failed");
+        close(ss_sock);
+        return;
+    }
+
+    char file_request[BUFFER_SIZE];
+    snprintf(file_request, sizeof(file_request), "STREAM %s", file_info.file_path);
+    send(ss_sock, file_request, strlen(file_request), 0);
+    
+    // Receive audio data from storage server and play it
+    AudioData data;
+    data.sock = ss_sock;
+    // Open a temporary file to store the received audio data
+    // Initialize PortAudio
+    PaError err = Pa_Initialize();
+    if (err != paNoError) {
+        fprintf(stderr, "PortAudio error: %s\n", Pa_GetErrorText(err));
+        close(ss_sock);
+        return;
+    }
+
+    PaStream *stream;
+    err = Pa_OpenDefaultStream(&stream,
+                               0, // no input channels
+                               2, // stereo output
+                               paFloat32, // sample format
+                               44100, // sample rate
+                               FRAMES_PER_BUFFER,
+                               audioCallback,
+                               &data);
+    if (err != paNoError) {
+        fprintf(stderr, "PortAudio error: %s\n", Pa_GetErrorText(err));
+        Pa_Terminate();
+        close(ss_sock);
+        return;
+    }
+
+    err = Pa_StartStream(stream);
+    if (err != paNoError) {
+        fprintf(stderr, "PortAudio error: %s\n", Pa_GetErrorText(err));
+        Pa_CloseStream(stream);
+        Pa_Terminate();
+        close(ss_sock);
+        return;
+    }
+    int bytes_received;
+    char buffer[BUFFER_SIZE];
+    printf("Streaming audio from file: %s\n", file_path);
+    while ((bytes_received = recv(ss_sock, buffer, sizeof(buffer), 0)) > 0) {
+        if (Pa_WriteStream(stream, buffer, bytes_received / sizeof(float)) != paNoError) {
+            fprintf(stderr, "PortAudio error while writing to stream\n");
+            break;
+        }
+    }
+    close(ss_sock);
 }
+
 
 void create_file(int sock, const char *file_path, const char *file_name) {
     char request[BUFFER_SIZE];
@@ -106,6 +250,7 @@ void create_file(int sock, const char *file_path, const char *file_name) {
         response[bytes_received] = '\0';
         printf("Response from NS: %s\n", response);
     }
+    
 }
 
 void copy_file(int sock, const char *source_path, const char *dest_path) {
@@ -152,6 +297,7 @@ int main(int argc, char *argv[]) {
             command[strcspn(command, "\n")] = '\0'; // Remove newline character
         }
         printf("command is %s\n",command);
+        
         if (strncmp(command, "read",4) == 0) {
             char *token = strtok(command, " ");
             char *args[BUFFER_SIZE];
@@ -169,33 +315,47 @@ int main(int argc, char *argv[]) {
             }
             const char *file_path = args[1];
             read_file(sock, file_path);
-        } else if (strcmp(command, "write") == 0) {
+        } 
+        else if (strcmp(command, "write") == 0) {
             
 
             const char *file_path = argv[4];
             const char *data = argv[5];
             write_file(sock, file_path, data);
-        } else if (strcmp(command, "info") == 0) {
-            if (argc != 5) {
-                print_usage(argv[0]);
-                return EXIT_FAILURE;
+        } else if (strncmp(command, "stream", 6) == 0) {
+            char *token = strtok(command, " ");
+            char *args[BUFFER_SIZE];
+            int i = 0;
+
+            while (token != NULL) {
+            args[i++] = token;
+            token = strtok(NULL, " ");
             }
-            const char *file_path = argv[4];
-            get_file_info(sock, file_path);
-        } else if (strcmp(command, "stream") == 0) {
-            if (argc != 5) {
-                print_usage(argv[0]);
-                return EXIT_FAILURE;
+            args[i] = NULL;
+            printf("%d\n\n", i);
+            if (i != 2) {
+            print_usage(argv[0]);
+            return EXIT_FAILURE;
             }
-            const char *file_path = argv[4];
+            const char *file_path = args[1];
             stream_audio_file(sock, file_path);
-        } else if (strcmp(command, "create") == 0) {
-            if (argc != 6) {
+        } else if (strncmp(command, "create",6) == 0) {
+            char *token = strtok(command, " ");
+            char *args[BUFFER_SIZE];
+            int i = 0;
+
+            while (token != NULL) {
+                args[i++] = token;
+                token = strtok(NULL, " ");
+            }
+            args[i] = NULL;
+            printf("%d\n\n", i);
+            if (i != 3) {
                 print_usage(argv[0]);
                 return EXIT_FAILURE;
             }
-            const char *file_path = argv[4];
-            const char *file_name = argv[5];
+            const char *file_path = args[1];
+            const char *file_name = args[2];
             create_file(sock, file_path, file_name);
         } else if (strcmp(command, "copy") == 0) {
             if (argc != 6) {

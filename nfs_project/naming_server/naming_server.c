@@ -5,13 +5,16 @@
 #include <unistd.h>
 #include <pthread.h>
 #include <stdint.h>
+#include "../common/utils.h"
+#include <stdbool.h>
 
 static StorageServerInfo storage_servers[MAX_CONNECTIONS];
-static FILEINFO files[MAX_CONNECTIONS];
+static FILEINFO files[MAX_FILES];
+//static NMHASH nmhash[MAX_CONNECTIONS];
 static int server_count = 0;
 static int filecount = 0;
 
-FILEINFO *find_file_info(const char *file_path) {
+FILEINFO *find_file_info(char* file_path) {
     for (int i = 0; i < filecount; i++) {
         if (strcmp(files[i].file_path, file_path) == 0) {
             return &files[i];
@@ -20,20 +23,40 @@ FILEINFO *find_file_info(const char *file_path) {
     return NULL; // File not found
 }
 
+FILEINFO* find_directory_info(char *dir_path) {
+    if (dir_path[strlen(dir_path) - 1] != '/') {
+        strcat(dir_path, "/");
+    }
+    printf("Directory Path: %s\n", dir_path);
+    size_t dir_len = strlen(dir_path);
+    for (int i = 0; i < filecount; i++) {
+
+        if (strncmp(files[i].file_path, dir_path, dir_len) == 0) {
+            return &files[i];
+        }
+    }
+    return NULL; // Directory not found
+}
+
 // Function to process commands from the client
 void process_client_command(ClientConnection *client_conn, const char *command) {
     char cmd[BUFFER_SIZE], arg1[BUFFER_SIZE], arg2[BUFFER_SIZE];
     sscanf(command, "%s %s %s", cmd, arg1, arg2);
     printf("IN THE FUNCTION !! Command: %s\n", cmd);
+    FILEINFO empty_file_info;
     if (strcmp(cmd, "READ") == 0) {
         // Handle READ command
         printf("Processing READ command for file: %s\n", arg1);
         FILEINFO *file_info = find_file_info(arg1);
         if (file_info == NULL) {
             const char *response = "File not found\n";
-            send(client_conn->socket_fd, response, strlen(response), 0);
+            //send(client_conn->socket_fd, response, strlen(response), 0);
+            
+            memset(&empty_file_info, 0, sizeof(FILEINFO));
+            send(client_conn->socket_fd, &empty_file_info, sizeof(FILEINFO), 0);
             return;
         }
+        
         char response[BUFFER_SIZE];
         /* snprintf(response, sizeof(response), "File found at IP: %s, Port: %d\n", file_info->ip, file_info->port_client);
         send(client_conn->socket_fd, response, strlen(response), 0); */
@@ -56,27 +79,107 @@ void process_client_command(ClientConnection *client_conn, const char *command) 
         printf("Processing INFO command for file: %s\n", arg1);
         FILEINFO *file_info = find_file_info(arg1);
         if (file_info == NULL) {
-            const char *response = "File not found\n";
-            send(client_conn->socket_fd, response, strlen(response), 0);
+            FILEINFO empty_file_info;
+            memset(&empty_file_info, 0, sizeof(FILEINFO));
+            send(client_conn->socket_fd, &empty_file_info, sizeof(FILEINFO), 0);
             return;
         }
         printf("File found at IP: %s, Port: %d\n", file_info->ip, file_info->port_client);
+        send(client_conn->socket_fd, file_info, sizeof(FILEINFO), 0);
         // Implement the logic to handle INFO command
     } else if (strcmp(cmd, "STREAM") == 0) {
         // Handle STREAM command
         printf("Processing STREAM command for file: %s\n", arg1);
         FILEINFO *file_info = find_file_info(arg1);
         if (file_info == NULL) {
-            const char *response = "File not found\n";
+            //FILEINFO empty_file_info;
+            memset(&empty_file_info, 0, sizeof(FILEINFO));
+            printf("%doporordef\n",empty_file_info.port_client);
+            empty_file_info.port_client = 0;
+            strcpy(empty_file_info.file_path, "File not found");
+            send(client_conn->socket_fd, &empty_file_info, sizeof(FILEINFO), 0);
+            return;
+        }
+
+        printf("File found at IP: %s, Port: %d\n", file_info->ip, file_info->port_client);
+        send(client_conn->socket_fd, file_info, sizeof(FILEINFO), 0);
+
+    } else if (strcmp(cmd, "CREATE") == 0) {
+        // Handle CREATE command
+        printf("Processing CREATE command for file: %s\n", arg2);
+        // char *tokens[3];
+        // int i = 0;
+        // char *token = strtok(arg1, " ");
+        // while (token != NULL && i < 3) {
+        //     tokens[i++] = token;
+        //     token = strtok(NULL, " ");
+        // }
+        FILEINFO *dir_info = find_directory_info(arg1);
+        if(dir_info == NULL){
+            const char *response = "Directory not found\n";
             send(client_conn->socket_fd, response, strlen(response), 0);
             return;
         }
-        printf("File found at IP: %s, Port: %d\n", file_info->ip, file_info->port_client);
-        // Implement the logic to handle STREAM command
-    } else if (strcmp(cmd, "CREATE") == 0) {
-        // Handle CREATE command
-        printf("Processing CREATE command for file: %s\n", arg1);
+        printf("Directory found at IP: %s, Port: %d\n", dir_info->ip, dir_info->port_client);
+        send(client_conn->socket_fd, dir_info, sizeof(FILEINFO), 0);
+        
+        // Connect to the storage server with the obtained IP and Port
+        int nm_port = -1;
+        for (int i = 0; i < server_count; i++) {
+            if ((strcmp(storage_servers[i].ip, dir_info->ip) == 0) &&  (storage_servers[i].port_client == dir_info->port_client)) {
+                nm_port = storage_servers[i].port_nm;
+                break;
+            }
+        }
 
+        if (nm_port == -1) {
+            perror("No matching storage server found");
+            return;
+        }
+
+        //storage_addr.sin_port = htons(nm_port);
+        int storage_sock;
+        struct sockaddr_in storage_addr;
+        // Create socket
+        if ((storage_sock = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
+            perror("Socket creation error");
+            return;
+        }
+
+        storage_addr.sin_family = AF_INET;
+        storage_addr.sin_port = htons(nm_port);
+
+        // Convert IP address from text to binary form
+        if (inet_pton(AF_INET, dir_info->ip, &storage_addr.sin_addr) <= 0) {
+            perror("Invalid address/ Address not supported");
+            close(storage_sock);
+            return;
+        }
+
+        // Connect to the storage server
+        if (connect(storage_sock, (struct sockaddr *)&storage_addr, sizeof(storage_addr)) < 0) {
+            perror("Connection to storage server failed");
+            close(storage_sock);
+            return;
+        }
+
+        printf("Connected to storage server at IP: %s, Port: %d\n", dir_info->ip, dir_info->port_client);
+        // Send the command to the storage server
+        send(storage_sock, command, strlen(command), 0);
+        // Receive the response from the storage server
+        char storage_response[BUFFER_SIZE];
+        int bytes_received = recv(storage_sock, storage_response, sizeof(storage_response), 0);
+        if (bytes_received < 0) {
+            perror("Failed to receive response from storage server");
+            close(storage_sock);
+            return;
+        }
+        storage_response[bytes_received] = '\0'; // Null-terminate the response
+
+        // Send the response back to the client
+        send(client_conn->socket_fd, storage_response, bytes_received, 0);
+        close(storage_sock);
+        
         // Implement the logic to handle CREATE command
     } else if (strcmp(cmd, "COPY") == 0) {
         // Handle COPY command
@@ -131,7 +234,7 @@ void *handle_storage_server(void *socket_desc) {
     // Send initial message to identify as a storage server
     const char *initial_message = "STORAGE_SERVER";
     send(sock, initial_message, strlen(initial_message), 0);
-    while(1){}
+    // while(1){}
     close(sock);
     return NULL;
 }

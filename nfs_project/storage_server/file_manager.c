@@ -95,7 +95,18 @@ void copy_file(const char *source_path, const char *dest_path, int client_socket
 }
 
 
+void stream_audio_file_binary(const char *file_path, int client_socket) {
+    int fd = open(file_path, O_RDONLY);
+    if (fd < 0) {
+        perror("Failed to open audio file");
+        return;
+    }
 
+    char buffer[BUFFER_SIZE];
+    ssize_t bytes_read;
+    while ((bytes_read = read(fd, buffer, sizeof(buffer))) > 0) {
+        send(client_socket, buffer, bytes_read, 0);
+    }
 
-
-
+    close(fd);
+}
