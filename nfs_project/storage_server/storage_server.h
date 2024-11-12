@@ -11,6 +11,7 @@ typedef struct {
     const char *nm_ip;
     int nm_port;
     int client_port;
+    int nm_port_to_recieve;
 } ServerParams;
 
 void start_storage_server(void* params);

@@ -128,7 +128,7 @@ void process_client_command(ClientConnection *client_conn, const char *command) 
             return;
         }
         printf("Directory found at IP: %s, Port: %d\n", dir_info->ip, dir_info->port_client);
-        send(client_conn->socket_fd, dir_info, sizeof(FILEINFO), 0);
+        //send(client_conn->socket_fd, dir_info, sizeof(FILEINFO), 0);
         
         // Connect to the storage server with the obtained IP and Port
         int nm_port = -1;
@@ -182,8 +182,24 @@ void process_client_command(ClientConnection *client_conn, const char *command) 
             return;
         }
         storage_response[bytes_received] = '\0'; // Null-terminate the response
-
+        printf("Response from storage server: %s\n", storage_response);
         // Send the response back to the client
+        if (strstr(storage_response, "success") != NULL) {
+            // Add the file path to accessible paths of that storage server
+            for (int i = 0; i < server_count; i++) {
+                if (strcmp(storage_servers[i].ip, dir_info->ip) == 0 && storage_servers[i].port_nm == nm_port) {
+                    strcat(storage_servers[i].accessible_paths, ",");
+                    strcat(storage_servers[i].accessible_paths, arg2);
+                    break;
+                }
+            }
+
+            // Add an entry to files
+            strncpy(files[filecount].ip, dir_info->ip, INET_ADDRSTRLEN);
+            strncpy(files[filecount].file_path, arg2, MAX_FILE_PATH_SIZE);
+            files[filecount].port_client = dir_info->port_client;
+            filecount++;
+        }
         send(client_conn->socket_fd, storage_response, bytes_received, 0);
         close(storage_sock);
         
@@ -239,7 +255,8 @@ void *handle_storage_server(void *socket_desc) {
     }
 
     // Send initial message to identify as a storage server
-    const char *initial_message = "STORAGE_SERVER";
+    char initial_message[BUFFER_SIZE] = "STORAGE_SERVER";
+    printf("Sending initial message to storage server%d\n",strlen(initial_message));
     send(sock, initial_message, strlen(initial_message), 0);
      while(1){}
     printf("storage server disconnected\n");
