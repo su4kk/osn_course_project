@@ -125,6 +125,115 @@ void read_paths_from_input() {
 }
 
 // Process requests from the Naming Server
+// void process_nm_request(int nm_port) {
+//     int nm_sock;
+//     struct sockaddr_in serv_addr;
+
+//     // Create socket to listen for requests from the Naming Server
+//     if ((nm_sock = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
+//         perror("Socket creation error");
+//         return;
+//     }
+
+//     serv_addr.sin_family = AF_INET;
+//     serv_addr.sin_addr.s_addr = INADDR_ANY;
+//     serv_addr.sin_port = htons(nm_port);
+
+//     if (bind(nm_sock, (struct sockaddr *)&serv_addr, sizeof(serv_addr)) < 0) {
+//         perror("Bind failed");
+//         close(nm_sock);
+//         return;
+//     }
+
+//     if (listen(nm_sock, 3) < 0) {
+//         perror("Listen failed");
+//         close(nm_sock);
+//         return;
+//     }
+
+//     printf("Listening for requests from Naming Server on port %d...\n", nm_port);
+
+//     while (1) {
+//         int new_socket;
+//         struct sockaddr_in client_addr;
+//         socklen_t addr_len = sizeof(client_addr);
+
+//         if ((new_socket = accept(nm_sock, (struct sockaddr *)&client_addr, &addr_len)) < 0) {
+//             perror("Accept failed");
+//             continue;
+//         }
+
+//         char buffer[BUFFER_SIZE];
+//         char command[BUFFER_SIZE], arg1[BUFFER_SIZE], arg2[BUFFER_SIZE];
+        
+//         int bytes_received = recv(new_socket, buffer, sizeof(buffer), 0);
+//         if (bytes_received <= 0) {
+//             perror("Failed to receive data from Naming Server");
+//             close(new_socket);
+//             continue;
+//         }
+
+//         buffer[bytes_received] = '\0';
+//         printf("Received message from Naming Server: %s\n", buffer);
+//         sscanf(buffer, "%s %s %s", command, arg1, arg2);
+
+//         if (strcmp(command, "CREATE") == 0) {
+//             handle_create(new_socket, arg1, arg2);
+//         } else if (strcmp(command, "DELETE") == 0) {
+//             handle_delete(new_socket, arg1);
+//         } else if (strcmp(command, "COPY") == 0) {
+//             handle_copy(new_socket, arg1, arg2);
+//         } else {
+//             const char *response = "ERROR: Invalid command from Naming Server\n";
+//             send(new_socket, response, strlen(response), 0);
+//         }
+
+//         close(new_socket);
+//     }
+
+//     close(nm_sock);
+// }
+// Structure to pass arguments to the thread function
+typedef struct {
+    int socket;
+} ThreadArgs;
+
+// Thread function to handle requests from the Naming Server
+void* handle_nm_request(void* args) {
+    ThreadArgs* thread_args = (ThreadArgs*)args;
+    int new_socket = thread_args->socket;
+    char buffer[BUFFER_SIZE];
+    char command[BUFFER_SIZE], arg1[BUFFER_SIZE], arg2[BUFFER_SIZE];
+
+    int bytes_received = recv(new_socket, buffer, sizeof(buffer), 0);
+    if (bytes_received <= 0) {
+        perror("Failed to receive data from Naming Server");
+        close(new_socket);
+        free(thread_args);
+        return NULL;
+    }
+
+    buffer[bytes_received] = '\0';
+    printf("Received message from Naming Server: %s\n", buffer);
+    sscanf(buffer, "%s %s %s", command, arg1, arg2);
+
+    if (strcmp(command, "CREATE") == 0) {
+        create_file(arg1, arg2,new_socket);
+    } else if (strcmp(command, "DELETE") == 0) {
+        delete_file_or_directory(arg1,new_socket);
+    } else if (strcmp(command, "COPY") == 0) {
+        handle_copy(new_socket, arg1, arg2);
+    } else {
+        const char *response = "ERROR: Invalid command from Naming Server\n";
+        send(new_socket, response, strlen(response), 0);
+    }
+
+    close(new_socket);
+    free(thread_args);
+    return NULL;
+}
+
+// Process requests from the Naming Server
 void process_nm_request(int nm_port) {
     int nm_sock;
     struct sockaddr_in serv_addr;
@@ -163,37 +272,23 @@ void process_nm_request(int nm_port) {
             continue;
         }
 
-        char buffer[BUFFER_SIZE];
-        char command[BUFFER_SIZE], arg1[BUFFER_SIZE], arg2[BUFFER_SIZE];
-        
-        int bytes_received = recv(new_socket, buffer, sizeof(buffer), 0);
-        if (bytes_received <= 0) {
-            perror("Failed to receive data from Naming Server");
+        // Create a new thread to handle the request
+        pthread_t thread_id;
+        ThreadArgs* thread_args = malloc(sizeof(ThreadArgs));
+        thread_args->socket = new_socket;
+
+        if (pthread_create(&thread_id, NULL, handle_nm_request, thread_args) != 0) {
+            perror("Failed to create thread for Naming Server request");
             close(new_socket);
-            continue;
+            free(thread_args);
         }
 
-        buffer[bytes_received] = '\0';
-        printf("Received message from Naming Server: %s\n", buffer);
-        sscanf(buffer, "%s %s %s", command, arg1, arg2);
-
-        if (strcmp(command, "CREATE") == 0) {
-            handle_create(new_socket, arg1, arg2);
-        } else if (strcmp(command, "DELETE") == 0) {
-            handle_delete(new_socket, arg1);
-        } else if (strcmp(command, "COPY") == 0) {
-            handle_copy(new_socket, arg1, arg2);
-        } else {
-            const char *response = "ERROR: Invalid command from Naming Server\n";
-            send(new_socket, response, strlen(response), 0);
-        }
-
-        close(new_socket);
+        // Detach the thread to allow it to clean up after itself
+        pthread_detach(thread_id);
     }
 
     close(nm_sock);
 }
-
 // Handle "CREATE" command to create a file or directory
 void handle_create(int nm_sock,  char *path1, char *path2) {
     char full_path[BUFFER_SIZE];

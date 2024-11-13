@@ -145,15 +145,81 @@ void create_file(const char *file_path, const char *file_name, int client_socket
     char full_path[BUFFER_SIZE];
     snprintf(full_path, sizeof(full_path), "%s/%s", file_path, file_name);
 
-    int fd = open(full_path, O_WRONLY | O_CREAT | O_EXCL, 0644);
-    if (fd < 0) {
-        perror("Failed to create file");
+    
+// Check if the file path has an extension
+    const char *dot = strrchr(file_name, '.');
+     char command[BUFFER_SIZE];
+    if (dot && dot != file_name) {
+        // It's a file, send a response to the client
+        // Extract the directory path from the full path
+        char dir_path[BUFFER_SIZE];
+        strncpy(dir_path, full_path, strrchr(full_path, '/') - full_path);
+        dir_path[strrchr(full_path, '/') - full_path] = '\0';
+
+        // Check if the directory exists, if not create it
+        struct stat st = {0};
+        if (stat(dir_path, &st) == -1) {
+           
+        snprintf(command, sizeof(command), "mkdir -p %s", dir_path);
+        int result = system(command);
+        if (result != 0) {
+            perror("Failed to create directory");
+            return;
+        }
+        }
+        int fd = open(full_path, O_WRONLY | O_CREAT | O_EXCL, 0644);
+        if (fd < 0) {
+            perror("Failed to create file");
+            return;
+        }
+
+        close(fd);
+        const char *response = "File created successfully";
+        send(client_socket, response, strlen(response), 0);
+    } else {
+        // It's a directory, create the directory
+        //char command[BUFFER_SIZE];
+        snprintf(command, sizeof(command), "mkdir -p %s", full_path);
+        int result = system(command);
+        if (result != 0) {
+            perror("Failed to create directory");
+            return;
+        }
+        const char *response = "Directory created successfully";
+        send(client_socket, response, strlen(response), 0);
+    }
+}
+void delete_file_or_directory(const char *path, int client_socket) {
+    struct stat path_stat;
+    if (stat(path, &path_stat) < 0) {
+        perror("Failed to get file or directory info");
         return;
     }
 
-    close(fd);
+    if (S_ISDIR(path_stat.st_mode)) {
+        // It's a directory, use system command to remove it recursively
+        char command[BUFFER_SIZE];
+        snprintf(command, sizeof(command), "trash-put %s", path);
+        int result = system(command);
+        if (result != 0) {
+            perror("Failed to delete directory");
+            return;
+        }
+        const char *response = "Directory deleted successfully";
+        send(client_socket, response, strlen(response), 0);
+    } else {
+        // It's a file, use unlink to remove it
+        char command[BUFFER_SIZE];
+        snprintf(command, sizeof(command), "trash-put %s", path);
+        int result = system(command);
+        if (result != 0) {
+            perror("Failed to delete directory");
+            return;
+        }
+        const char *response = "File deleted successfully";
+        send(client_socket, response, strlen(response), 0);
+    }
 }
-
 void copy_file(const char *source_path, const char *dest_path, int client_socket) {
     int src_fd = open(source_path, O_RDONLY);
     if (src_fd < 0) {

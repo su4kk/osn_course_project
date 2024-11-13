@@ -2,6 +2,7 @@
     "files.associations": {
         "file_manager.h": "c",
         "string.h": "c",
-        "mpg123.h": "c"
+        "mpg123.h": "c",
+        "utils.h": "c"
     }
 }

@@ -331,7 +331,18 @@ void create_file(int sock, const char *file_path, const char *file_name) {
     }
 
 }
+void delete_file(int sock, const char *file_path) {
+    char request[BUFFER_SIZE];
+    snprintf(request, sizeof(request), "DELETE %s", file_path);
+    send(sock, request, strlen(request), 0);
 
+    char response[BUFFER_SIZE];
+    int bytes_received = recv(sock, response, sizeof(response), 0);
+    if (bytes_received > 0) {
+        response[bytes_received] = '\0';
+        printf("Response from NS: %s\n", response);
+    }
+}
 void copy_file(int sock, const char *source_path, const char *dest_path) {
     char request[BUFFER_SIZE];
     snprintf(request, sizeof(request), "COPY %s %s", source_path, dest_path);
@@ -477,6 +488,24 @@ int main(int argc, char *argv[]) {
             }
             const char *file_path = args[1];
             get_file_info(sock, file_path);
+        }
+        else if (strncmp(command, "delete", 6) == 0) {
+            char *token = strtok(command, " ");
+            char *args[BUFFER_SIZE];
+            int i = 0;
+
+            while (token != NULL) {
+                args[i++] = token;
+                token = strtok(NULL, " ");
+            }
+            args[i] = NULL;
+            printf("%d\n\n", i);
+            if (i != 2) {
+                print_usage(argv[0]);
+                return EXIT_FAILURE;
+            }
+            const char *file_path = args[1];
+            delete_file(sock, file_path);
         }
          else {
             print_usage(argv[0]);
