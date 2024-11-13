@@ -29,6 +29,48 @@ void handle_copy(int client_sock, const char *source_path, const char *dest_path
 void process_nm_request(int nm_sock);
 void read_paths_from_input();
 
+
+// Function to get the local IP address
+char* get_local_ip_address() {
+    static char ip_address[INET_ADDRSTRLEN];
+    int sock;
+    struct sockaddr_in local_address;
+    socklen_t address_length = sizeof(local_address);
+
+    // Create a socket
+    sock = socket(AF_INET, SOCK_DGRAM, 0);
+    if (sock == -1) {
+        perror("Socket creation failed");
+        return NULL;
+    }
+
+    // Connect to an external IP address (doesn't actually send data)
+    const char* google_dns = "8.8.8.8";  // Google's public DNS IP
+    int port = 80;
+    local_address.sin_family = AF_INET;
+    local_address.sin_addr.s_addr = inet_addr(google_dns);
+    local_address.sin_port = htons(port);
+
+    if (connect(sock, (struct sockaddr*)&local_address, sizeof(local_address)) == -1) {
+        perror("Connection failed");
+        close(sock);
+        return NULL;
+    }
+
+    // Get the local IP address
+    if (getsockname(sock, (struct sockaddr*)&local_address, &address_length) == -1) {
+        perror("getsockname failed");
+        close(sock);
+        return NULL;
+    }
+
+    // Convert IP to readable format
+    inet_ntop(AF_INET, &local_address.sin_addr, ip_address, sizeof(ip_address));
+
+    close(sock);
+    return ip_address;
+}
+
 // Start the storage server and register with Naming Server
 void start_storage_server(void* params) {
     ServerParams *server_params = (ServerParams *)params;
@@ -41,7 +83,18 @@ void start_storage_server(void* params) {
     StorageServerInfo ss_info;
 
     // Set server information
-    strncpy(ss_info.ip, nm_ip, INET_ADDRSTRLEN);
+    // char ip_address[INET_ADDRSTRLEN];
+    // // Get the current IP address
+    // struct sockaddr_in sa;
+    // socklen_t len = sizeof(sa);
+    // if (getsockname(nm_sock, (struct sockaddr *)&sa, &len) == -1) {
+    //     perror("getsockname");
+    //     return;
+    // }
+    // inet_ntop(AF_INET, &sa.sin_addr, ip_address, sizeof(ip_address));
+    // //strncpy(ip_address, nm_ip, INET_ADDRSTRLEN);
+    // printf("THE GREAT IP Address: %s\n", ip_address);
+    strncpy(ss_info.ip, server_params->ip, INET_ADDRSTRLEN);
     ss_info.port_nm = nm_port_to_recieve;
     ss_info.port_client = client_port;
 
@@ -460,11 +513,11 @@ int main(int argc, char const *argv[]) {
     int nm_port_receive = atoi(argv[4]);
     // Read file paths from input
     read_paths_from_input();
-
+    char *ip = get_local_ip_address();
     // Create threads for client connection and storage server
     pthread_t client_thread, storage_server_thread, nm_thread;
 
-    ServerParams server_params = {nm_ip, nm_port, client_port,nm_port_receive};
+    ServerParams server_params = {nm_ip, nm_port, client_port,nm_port_receive,ip};
 
     if (pthread_create(&client_thread, NULL, (void *)client_connection, (void *)(intptr_t)client_port) != 0) {
         perror("Failed to create thread for client connection");
