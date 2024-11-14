@@ -262,7 +262,11 @@ void process_client_command(ClientConnection *client_conn, char *command) {
     } else if (strcmp(cmd, "DELETE") == 0) {
         handle_command_delete(client_conn, command, arg1);
     }
-    else /* if (strcmp(cmd, "LIST") == 0) */ {
+    else if(strcmp(cmd,"list")==0){
+        printf("list command\n");
+        list_files(file_trie,client_conn->socket_fd);
+    }
+    /* else{
             // Search for directory
             FILEINFO *dir_info = find_directory_info(file_trie, arg1);
             if (dir_info == NULL) {
@@ -328,7 +332,7 @@ void process_client_command(ClientConnection *client_conn, char *command) {
             // Send the response back to the client
             send(client_conn->socket_fd, storage_response, bytes_received, 0);
             close(storage_sock);
-        }
+        } */
     //else {
     //    printf("Unknown command: %s\n", cmd);
     //}

@@ -366,7 +366,7 @@ void* handle_client_request(void* socket_ptr) {
     if (strncmp(buffer, "READ", 4) == 0) {
         // Call the function to read a file
         read_file(buffer + 5, client_socket);
-    } else if (strncmp(buffer, "WRITE", 5) == 0) {
+    } else if (strncmp(buffer, "", 5) == 0) {
         // Call the function to write a file
         write_file(buffer + 6, client_socket);
     } else if (strncmp(buffer, "INFO", 4) == 0) {

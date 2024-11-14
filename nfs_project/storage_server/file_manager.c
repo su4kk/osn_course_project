@@ -9,8 +9,43 @@
 #include <dirent.h>
 
 #define BUFFER_SIZE 256
+#define MAX_PATHS 4026
+char files_being_accessed[MAX_PATHS][BUFFER_SIZE];
+int num_files_being_accessed = 0;
+pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+void add_accessible_path(const char *path) {
+    if (num_files_being_accessed < MAX_PATHS) {
+        strncpy(files_being_accessed[num_files_being_accessed], path, BUFFER_SIZE);
+        num_files_being_accessed++;
+    } else {
+        fprintf(stderr, "Maximum number of paths reached!\n");
+    }
+}
 
+// Function to delete a file from accessible paths
+void delete_accessible_path(const char *path) {
+    for (int i = 0; i < num_files_being_accessed; i++) {
+        if (strcmp(files_being_accessed[i], path) == 0) {
+            // Shift remaining paths to fill the gap
+            for (int j = i; j < num_files_being_accessed - 1; j++) {
+                strncpy(files_being_accessed[j], files_being_accessed[j + 1], BUFFER_SIZE);
+            }
+            num_files_being_accessed--;
+            break;
+        }
+    }
+}
 void read_file(const char *file_path, int client_socket) {
+    pthread_mutex_lock(&lock);
+    for (int i = 0; i < num_files_being_accessed; i++) {
+        if (strcmp(files_being_accessed[i], file_path) == 0) {
+            const char *response = "Another client is writing to this file";
+            send(client_socket, response, strlen(response), 0);
+            pthread_mutex_unlock(&lock);
+            return;
+        }
+    }
+    pthread_mutex_unlock(&lock);
     int fd = open(file_path, O_RDONLY);
     if (fd < 0) {
         perror("Failed to open file");
@@ -48,6 +83,9 @@ void write_file(const char *file_path, int client_socket) {
     //     perror("Failed to write to file");
     // }
     printf("%s\n", buffer);
+    pthread_mutex_lock(&lock);
+    add_accessible_path(file_path);
+    pthread_mutex_unlock(&lock);
     if(sync_flag == NULL){
     const char *response = "Data received for asynchronous writing";
     send(client_socket, response, strlen(response), 0);
@@ -97,7 +135,9 @@ void write_file(const char *file_path, int client_socket) {
         const char *completion_message = "Write operation completed";
         send(client_socket, completion_message, strlen(completion_message), 0);
     }
-
+    pthread_mutex_lock(&lock);
+    delete_accessible_path(file_path);
+    pthread_mutex_unlock(&lock);
     printf("Data written to file: %s\n", file_path);
     
    // close(fd);

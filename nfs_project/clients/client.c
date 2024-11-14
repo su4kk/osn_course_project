@@ -507,6 +507,19 @@ int main(int argc, char *argv[]) {
             const char *file_path = args[1];
             delete_file(sock, file_path);
         }
+        else if (strcmp(command, "list") == 0) {
+            printf("Requesting file list from Naming Server\n");
+            char request[BUFFER_SIZE];
+            snprintf(request, sizeof(request), "list");
+            send(sock, request, strlen(request), 0);
+
+            char response[BUFFER_SIZE];
+            int bytes_received = recv(sock, response, sizeof(response), 0);
+            if (bytes_received > 0) {
+            response[bytes_received] = '\0';
+            printf("Files:\n%s\n", response);
+            }
+        }
          else {
             print_usage(argv[0]);
             return EXIT_FAILURE;
