@@ -10,6 +10,7 @@
 #define BUFFER_SIZE 256  // Define buffer size for data exchange
 #define MAX_FILES 64     // Define a maximum number of files 
 
+
 // Data structure for client connection
 typedef struct {
     int socket_fd;

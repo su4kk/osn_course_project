@@ -82,18 +82,6 @@ void start_storage_server(void* params) {
     struct sockaddr_in serv_addr;
     StorageServerInfo ss_info;
 
-    // Set server information
-    // char ip_address[INET_ADDRSTRLEN];
-    // // Get the current IP address
-    // struct sockaddr_in sa;
-    // socklen_t len = sizeof(sa);
-    // if (getsockname(nm_sock, (struct sockaddr *)&sa, &len) == -1) {
-    //     perror("getsockname");
-    //     return;
-    // }
-    // inet_ntop(AF_INET, &sa.sin_addr, ip_address, sizeof(ip_address));
-    // //strncpy(ip_address, nm_ip, INET_ADDRSTRLEN);
-    // printf("THE GREAT IP Address: %s\n", ip_address);
     strncpy(ss_info.ip, server_params->ip, INET_ADDRSTRLEN);
     ss_info.port_nm = nm_port_to_recieve;
     ss_info.port_client = client_port;
@@ -177,76 +165,7 @@ void read_paths_from_input() {
     }
 }
 
-// Process requests from the Naming Server
-// void process_nm_request(int nm_port) {
-//     int nm_sock;
-//     struct sockaddr_in serv_addr;
 
-//     // Create socket to listen for requests from the Naming Server
-//     if ((nm_sock = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
-//         perror("Socket creation error");
-//         return;
-//     }
-
-//     serv_addr.sin_family = AF_INET;
-//     serv_addr.sin_addr.s_addr = INADDR_ANY;
-//     serv_addr.sin_port = htons(nm_port);
-
-//     if (bind(nm_sock, (struct sockaddr *)&serv_addr, sizeof(serv_addr)) < 0) {
-//         perror("Bind failed");
-//         close(nm_sock);
-//         return;
-//     }
-
-//     if (listen(nm_sock, 3) < 0) {
-//         perror("Listen failed");
-//         close(nm_sock);
-//         return;
-//     }
-
-//     printf("Listening for requests from Naming Server on port %d...\n", nm_port);
-
-//     while (1) {
-//         int new_socket;
-//         struct sockaddr_in client_addr;
-//         socklen_t addr_len = sizeof(client_addr);
-
-//         if ((new_socket = accept(nm_sock, (struct sockaddr *)&client_addr, &addr_len)) < 0) {
-//             perror("Accept failed");
-//             continue;
-//         }
-
-//         char buffer[BUFFER_SIZE];
-//         char command[BUFFER_SIZE], arg1[BUFFER_SIZE], arg2[BUFFER_SIZE];
-        
-//         int bytes_received = recv(new_socket, buffer, sizeof(buffer), 0);
-//         if (bytes_received <= 0) {
-//             perror("Failed to receive data from Naming Server");
-//             close(new_socket);
-//             continue;
-//         }
-
-//         buffer[bytes_received] = '\0';
-//         printf("Received message from Naming Server: %s\n", buffer);
-//         sscanf(buffer, "%s %s %s", command, arg1, arg2);
-
-//         if (strcmp(command, "CREATE") == 0) {
-//             handle_create(new_socket, arg1, arg2);
-//         } else if (strcmp(command, "DELETE") == 0) {
-//             handle_delete(new_socket, arg1);
-//         } else if (strcmp(command, "COPY") == 0) {
-//             handle_copy(new_socket, arg1, arg2);
-//         } else {
-//             const char *response = "ERROR: Invalid command from Naming Server\n";
-//             send(new_socket, response, strlen(response), 0);
-//         }
-
-//         close(new_socket);
-//     }
-
-//     close(nm_sock);
-// }
-// Structure to pass arguments to the thread function
 typedef struct {
     int socket;
 } ThreadArgs;
