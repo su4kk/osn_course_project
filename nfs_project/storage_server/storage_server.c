@@ -343,6 +343,54 @@ void handle_copy(int nm_sock, const char *source_path, const char *dest_path) {
     const char *response = "COPY: Success\n";
     send(nm_sock, response, strlen(response), 0);
 }
+void* handle_client_request(void* socket_ptr) {
+    int client_socket = *(int*)socket_ptr;
+    free(socket_ptr);  // Free the dynamically allocated memory for the socket descriptor
+
+    char buffer[BUFFER_SIZE];
+    int bytes_read;
+
+    // Read the client request from the socket
+    bytes_read = read(client_socket, buffer, sizeof(buffer) - 1);
+    if (bytes_read <= 0) {
+        perror("Failed to read from client socket");
+        close(client_socket);
+        return NULL;
+    }
+    
+    // Null-terminate the buffer to safely work with it as a string
+    buffer[bytes_read] = '\0';
+    printf("Received message from client: %s\n", buffer);
+
+    // Parse the command and arguments from the client's message
+    if (strncmp(buffer, "READ", 4) == 0) {
+        // Call the function to read a file
+        read_file(buffer + 5, client_socket);
+    } else if (strncmp(buffer, "WRITE", 5) == 0) {
+        // Call the function to write a file
+        write_file(buffer + 6, client_socket);
+    } else if (strncmp(buffer, "INFO", 4) == 0) {
+        // Call the function to get file info
+        get_file_info(buffer + 5, client_socket);
+    } else if (strncmp(buffer, "STREAM", 6) == 0) {
+        // Call the function to stream an audio file
+        stream_audio_file(buffer + 7, client_socket);
+    } else if (strncmp(buffer, "CREATE", 6) == 0) {
+        // Call the function to create a file or directory
+        create_file(buffer + 7, buffer + 7, client_socket);
+    } else if (strncmp(buffer, "COPY", 4) == 0) {
+        // Call the function to copy a file
+        copy_file(buffer + 5, buffer + 5, client_socket);
+    } else {
+        // Send an error response for an unrecognized command
+        const char *response = "ERROR: Unknown command\n";
+        send(client_socket, response, strlen(response), 0);
+    }
+
+    // Close the client socket after handling the request
+    close(client_socket);
+    return NULL;
+}
 
 // Function to handle client connections
 void client_connection(int client_port) {
@@ -383,41 +431,25 @@ void client_connection(int client_port) {
     printf("Storage Server is now accepting client connections on port %d...\n", client_port);
 
     while (1) {
-        new_socket = accept(server_fd, (struct sockaddr *)&address, (socklen_t*)&addrlen);
-        if (new_socket < 0) {
-            perror("accept");
-            continue;
-        }
-
-        // Handle client connection in a new thread or process
-        // For simplicity, we handle it in the same thread here
-        char buffer[BUFFER_SIZE];
-        int bytes_read;
-
-        bytes_read = read(new_socket, buffer, sizeof(buffer));
-        buffer[bytes_read] = '\0'; // Null-terminate the buffer
-        printf("Received message from client: %s\n", buffer);
-        // Process client request here
-        if (strncmp(buffer, "READ", 4) == 0) {
-            read_file(buffer + 5, new_socket);
-        } else if (strncmp(buffer, "write", 5) == 0) {
-            write_file(buffer + 6, new_socket);
-        } else if (strncmp(buffer, "INFO", 4) == 0) {
-            get_file_info(buffer + 5, new_socket);
-        } else if (strncmp(buffer, "STREAM", 6) == 0) {
-            stream_audio_file(buffer + 7, new_socket);
-        } else if (strncmp(buffer, "CREATE", 6) == 0) {
-            create_file(buffer + 7, buffer + 7, new_socket);
-        } else if (strncmp(buffer, "COPY", 4) == 0) {
-            copy_file(buffer + 5, buffer + 5, new_socket);
-        }
-        // read_file(buffer+5, new_socket);
-        // printf("Received message from client: %s\n", buffer);
-        close(new_socket);
-        break; // Exit after handling one client
+    new_socket = accept(server_fd, (struct sockaddr *)&address, (socklen_t*)&addrlen);
+    if (new_socket < 0) {
+        perror("accept");
+        continue;
     }
 
-    close(server_fd);
+    pthread_t client_thread;
+    int* socket_ptr = malloc(sizeof(int)); // Allocate memory for the socket descriptor
+    *socket_ptr = new_socket; // Store the socket in dynamically allocated memory
+
+    if (pthread_create(&client_thread, NULL, handle_client_request, socket_ptr) != 0) {
+        perror("Failed to create thread for client request");
+        close(new_socket);
+        free(socket_ptr);
+    }
+
+    pthread_detach(client_thread); // Detach to clean up after completion
+}
+
 }
 
 int main(int argc, char const *argv[]) {

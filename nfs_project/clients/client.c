@@ -145,7 +145,7 @@ void write_file(int sock, const char *file_path) {
     if (sync_flag != NULL) {
         printf("Waiting for synchronous write confirmation\n");
         char sync_response[BUFFER_SIZE];
-        int bytes_received = recv(sock, sync_response, sizeof(sync_response), 0);
+        int bytes_received = recv(ss_sock, sync_response, sizeof(sync_response), 0);
         if (bytes_received > 0) {
             sync_response[bytes_received] = '\0';
             printf("Synchronous write response: %s\n", sync_response);

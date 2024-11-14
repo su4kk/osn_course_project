@@ -80,6 +80,7 @@ void write_file(const char *file_path, int client_socket) {
     else{
         const char *response = "Data received for synchronous writing";
         send(client_socket, response, strlen(response), 0);
+        printf("%s\n", file_path);
         FILE *file = fopen(file_path, "a");
         if (file == NULL) {
             perror("Failed to open file");
@@ -92,6 +93,7 @@ void write_file(const char *file_path, int client_socket) {
             return;
         }
         fclose(file);
+        printf("Data written to file: %s\n", file_path);
         const char *completion_message = "Write operation completed";
         send(client_socket, completion_message, strlen(completion_message), 0);
     }
