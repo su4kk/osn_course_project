@@ -4,10 +4,9 @@
 #include <arpa/inet.h>
 
 #define MAX_CONNECTIONS 10
-#define BUFFER_SIZE 256
 
 #define MAX_CLIENTS 10   // Define a maximum number of clients
-#define BUFFER_SIZE 256  // Define buffer size for data exchange
+#define BUFFER_SIZE 4096  // Define buffer size for data exchange
 #define MAX_FILES 64     // Define a maximum number of files 
 
 

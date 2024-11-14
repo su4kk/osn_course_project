@@ -5,7 +5,6 @@
 #include <unistd.h>
 #include <arpa/inet.h>
 #include "../common/utils.h"
-#define BUFFER_SIZE 256
 
 void connect_to_server(const char *ip, int port, int *sock) {
     struct sockaddr_in serv_addr;
@@ -208,7 +207,6 @@ void get_file_info(int sock, const char *file_path) {
 #include <sndfile.h>
 
 #define FRAMES_PER_BUFFER (512)
-#define BUFFER_SIZE 256
 
 typedef struct {
     SNDFILE *file;
@@ -514,10 +512,21 @@ int main(int argc, char *argv[]) {
             send(sock, request, strlen(request), 0);
 
             char response[BUFFER_SIZE];
-            int bytes_received = recv(sock, response, sizeof(response), 0);
-            if (bytes_received > 0) {
-            response[bytes_received] = '\0';
-            printf("Files:\n%s\n", response);
+            printf("Files:");
+            while (1) {
+                int bytes_received = recv(sock, response, sizeof(response), 0);
+                if (bytes_received > 0) {
+
+                    response[bytes_received] = '\0';
+                    
+                    if (strstr(response, "STOP") != NULL) {
+                        break;
+                    }
+                    printf("%s\n", response);
+                } else {
+                    perror("Failed to receive data");
+                    break;
+                }
             }
         }
          else {

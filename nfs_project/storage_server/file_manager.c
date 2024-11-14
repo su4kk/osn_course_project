@@ -7,12 +7,18 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <dirent.h>
+#include <stdbool.h>
+//#include "../common/utils.h"
 
-#define BUFFER_SIZE 256
+
+
 #define MAX_PATHS 4026
 char files_being_accessed[MAX_PATHS][BUFFER_SIZE];
 int num_files_being_accessed = 0;
+char files_being_read[MAX_PATHS][BUFFER_SIZE];
+int num_files_being_read = 0;
 pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t lock2 = PTHREAD_MUTEX_INITIALIZER;
 void add_accessible_path(const char *path) {
     if (num_files_being_accessed < MAX_PATHS) {
         strncpy(files_being_accessed[num_files_being_accessed], path, BUFFER_SIZE);
@@ -21,7 +27,14 @@ void add_accessible_path(const char *path) {
         fprintf(stderr, "Maximum number of paths reached!\n");
     }
 }
-
+void add_accessible_path2(const char *path) {
+    if (num_files_being_read < MAX_PATHS) {
+        strncpy(files_being_read[num_files_being_read], path, BUFFER_SIZE);
+        num_files_being_read++;
+    } else {
+        fprintf(stderr, "Maximum number of paths reached!\n");
+    }
+}
 // Function to delete a file from accessible paths
 void delete_accessible_path(const char *path) {
     for (int i = 0; i < num_files_being_accessed; i++) {
@@ -31,6 +44,18 @@ void delete_accessible_path(const char *path) {
                 strncpy(files_being_accessed[j], files_being_accessed[j + 1], BUFFER_SIZE);
             }
             num_files_being_accessed--;
+            break;
+        }
+    }
+}
+void delete_accessible_path2(const char *path) {
+    for (int i = 0; i < num_files_being_read; i++) {
+        if (strcmp(files_being_read[i], path) == 0) {
+            // Shift remaining paths to fill the gap
+            for (int j = i; j < num_files_being_read - 1; j++) {
+                strncpy(files_being_read[j], files_being_read[j + 1], BUFFER_SIZE);
+            }
+            num_files_being_read--;
             break;
         }
     }
@@ -46,6 +71,9 @@ void read_file(const char *file_path, int client_socket) {
         }
     }
     pthread_mutex_unlock(&lock);
+    pthread_mutex_lock(&lock2);
+    add_accessible_path2(file_path);
+    pthread_mutex_unlock(&lock2);
     int fd = open(file_path, O_RDONLY);
     if (fd < 0) {
         perror("Failed to open file");
@@ -57,11 +85,22 @@ void read_file(const char *file_path, int client_socket) {
     while ((bytes_read = read(fd, buffer, sizeof(buffer))) > 0) {
         send(client_socket, buffer, bytes_read, 0);
     }
-
+    pthread_mutex_lock(&lock2);
+    delete_accessible_path2(file_path);
+    pthread_mutex_unlock(&lock2);
     close(fd);
 }
 
 void write_file(const char *file_path, int client_socket) {
+    pthread_mutex_lock(&lock2);
+    for (int i = 0; i < num_files_being_read; i++) {
+        if (strcmp(files_being_read[i], file_path) == 0) {
+            const char *response = "Another client is reading to this file";
+            send(client_socket, response, strlen(response), 0);
+            pthread_mutex_unlock(&lock);
+            return;
+        }
+    }
     printf("Writing to file: %s\n", file_path);
     char *sync_flag = strstr(file_path, " --sync");
     char new_file_path[BUFFER_SIZE];
@@ -71,6 +110,9 @@ void write_file(const char *file_path, int client_socket) {
         new_file_path[path_len] = '\0';
         file_path = new_file_path;
     }
+    pthread_mutex_lock(&lock);
+    add_accessible_path(file_path);
+    pthread_mutex_unlock(&lock);
     char buffer[MAX_WRITE_SIZE];
     ssize_t bytes_received;
    
@@ -83,9 +125,7 @@ void write_file(const char *file_path, int client_socket) {
     //     perror("Failed to write to file");
     // }
     printf("%s\n", buffer);
-    pthread_mutex_lock(&lock);
-    add_accessible_path(file_path);
-    pthread_mutex_unlock(&lock);
+    
     if(sync_flag == NULL){
     const char *response = "Data received for asynchronous writing";
     send(client_socket, response, strlen(response), 0);
@@ -231,7 +271,39 @@ void create_file(const char *file_path, const char *file_name, int client_socket
         send(client_socket, response, strlen(response), 0);
     }
 }
+
+bool is_prefix(const char *prefix, const char *str) {
+    size_t prefix_len = strlen(prefix);
+    size_t str_len = strlen(str);
+
+    if (prefix_len > str_len) {
+        return false;
+    }
+
+    return strncmp(prefix, str, prefix_len) == 0;
+}
 void delete_file_or_directory(const char *path, int client_socket) {
+    pthread_mutex_lock(&lock);
+    for (int i = 0; i < num_files_being_accessed; i++) {
+        if (is_prefix(path, files_being_accessed[i])) {
+            const char *response = "Cannot delete, a client is writing to a file in this directory";
+            send(client_socket, response, strlen(response), 0);
+            pthread_mutex_unlock(&lock);
+            return;
+        }
+    }
+    pthread_mutex_unlock(&lock);
+
+    pthread_mutex_lock(&lock2);
+    for (int i = 0; i < num_files_being_read; i++) {
+        if (is_prefix(path, files_being_read[i])) {
+            const char *response = "Cannot delete, a client is reading a file in this directory";
+            send(client_socket, response, strlen(response), 0);
+            pthread_mutex_unlock(&lock2);
+            return;
+        }
+    }
+    pthread_mutex_unlock(&lock2);
     struct stat path_stat;
     if (stat(path, &path_stat) < 0) {
         perror("Failed to get file or directory info");

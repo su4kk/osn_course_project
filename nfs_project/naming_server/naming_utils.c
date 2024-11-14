@@ -63,6 +63,20 @@ void add_to_cache(const char *path, const FILEINFO *file_info) {
     cache_count++;
 }
 
+// Function to remove an entry from the cache
+void remove_from_cache(const char *path) {
+    printf("Removing %s from cache\n", path);
+    for (int i = 0; i < cache_count; i++) {
+        if (strcmp(cache[i].path, path) == 0) {
+            // Shift all entries after the found entry to the left
+            for (int j = i; j < cache_count - 1; j++) {
+                cache[j] = cache[j + 1];
+            }
+            cache_count--;
+            return;
+        }
+    }
+}
 
 
 TrieNode *create_trie_node() {
@@ -84,6 +98,34 @@ Trie *create_trie() {
         trie->root = create_trie_node();
     }
     return trie;
+}
+
+void traverse_trie(TrieNode *node, char *path, int depth, int client_socket) {
+    if (node == NULL) {
+        return;
+    }
+
+    if (node->file_info != NULL) {
+        // Send the file path to the client
+        char full_path[MAX_FILE_PATH_SIZE];
+        strncpy(full_path, path, depth);
+        full_path[depth] = '\0';
+        strcat(full_path, "\n");
+        send(client_socket, full_path, strlen(full_path), 0);
+        //printf("sent %s\n", full_path);
+    }
+
+    for (int i = 0; i < MAX_CHILDREN; i++) {
+        if (node->children[i] != NULL) {
+            path[depth] = (char)i;
+            traverse_trie(node->children[i], path, depth + 1, client_socket);
+        }
+    }
+}
+
+void list_files(Trie *trie, int client_socket) {
+    char path[MAX_FILE_PATH_SIZE];
+    traverse_trie(trie->root, path, 0, client_socket);
 }
 
 
@@ -183,7 +225,9 @@ FILEINFO *find_directory_info(Trie *trie, const char *dir_path) {
     TrieNode *node = trie->root;
     for (int i = 0; dir_path[i] != '\0'; i++) {
         int index = (unsigned char)dir_path[i];
-        if (!node->children[index]) {
+        printf("Index: %c\n", index);
+        if (node->children[index] == NULL) {
+            //printf("Directory not found\n");
             return NULL; // Directory not found
         }
         node = node->children[index];
@@ -193,6 +237,6 @@ FILEINFO *find_directory_info(Trie *trie, const char *dir_path) {
     if (node->file_info != NULL) {
         add_to_cache(dir_path, node->file_info);
     }
-
+    printf("return node->file_info\n");
     return node->file_info;
 }

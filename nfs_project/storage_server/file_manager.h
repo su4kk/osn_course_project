@@ -2,6 +2,7 @@
 #define FILE_MANAGER_H
 #define CHUNK_SIZE 64
 #define MAX_WRITE_SIZE 4096
+#define BUFFER_SIZE 4096
 void read_file(const char *file_path, int client_socket);
 void write_file(const char *file_path, int client_socket);
 void get_file_info(const char *file_path, int client_socket);

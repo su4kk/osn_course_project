@@ -195,8 +195,11 @@ void handle_command_delete(ClientConnection *client_conn, char *command, char *a
         }
         storage_response[bytes_received] = '\0'; // Null-terminate the response
         printf("Response from storage server: %s\n", storage_response);
+        
 
-        // If deletion was successful, remove the file from the files array
+        // If deletion was successful, remove the file from the cache
+        remove_from_cache(file_info->file_path);
+        // If deletion was successful, remove the file from the files trie
         delete_file_info(file_trie, file_info->file_path);
 
         // Send the response back to the client
@@ -265,6 +268,8 @@ void process_client_command(ClientConnection *client_conn, char *command) {
     else if(strcmp(cmd,"list")==0){
         printf("list command\n");
         list_files(file_trie,client_conn->socket_fd);
+        char *response = "STOP\n";
+        send(client_conn->socket_fd, response, strlen(response), 0);
     }
     /* else{
             // Search for directory

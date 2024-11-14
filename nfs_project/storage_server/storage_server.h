@@ -3,7 +3,6 @@
 
 #include <arpa/inet.h>
 
-#define BUFFER_SIZE 256
 
 
 

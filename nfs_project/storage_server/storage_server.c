@@ -11,15 +11,15 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include "file_manager.c"
+#include "../common/utils.h"
 
 // Define the ThreadArgs structure
 typedef struct {
     int socket;
 } ThreadArgs;
 
-#include "../common/utils.h"
 
-#define BUFFER_SIZE 256
+
 #define MAX_PATHS 4026
 
 // Array to store accessible file paths
@@ -77,6 +77,10 @@ char* get_local_ip_address() {
 
 // Function to scan the directory and populate accessible_paths array
 void scan_directory(const char *homedir) {
+
+    strncpy(accessible_paths[num_paths], homedir, BUFFER_SIZE);
+    num_paths++;
+
     struct dirent *entry;
     DIR *dp = opendir(homedir);
 
@@ -98,6 +102,8 @@ void scan_directory(const char *homedir) {
 
         if (S_ISDIR(path_stat.st_mode)) {
             // Recursively scan subdirectory
+            strncpy(accessible_paths[num_paths], full_path, BUFFER_SIZE);
+            num_paths++;
             scan_directory(full_path);
         } else if (S_ISREG(path_stat.st_mode)) {
             if (num_paths < MAX_PATHS) {
@@ -131,9 +137,12 @@ void start_storage_server(void* params) {
 
     // Scan the homedir directory and populate accessible_paths array
     scan_directory(homedir);
+    //printf("Scanned directory\n");
 
     // Create comma-separated list of accessible paths
-    char paths_list[BUFFER_SIZE * MAX_PATHS] = "";
+    printf("ALLOCATED paths_list[]\n");
+    char paths_list[BUFFER_SIZE] = "";
+    
     for (int i = 0; i < num_paths; i++) {
         strcat(paths_list, accessible_paths[i]);
         if (i < num_paths - 1) {
@@ -162,6 +171,7 @@ void start_storage_server(void* params) {
     }
     printf("numpaths: %d\n", num_paths);
     // Send storage server information to the Naming Server
+    
     printf("%d client port\n", client_port);
     send(nm_sock, &ss_info, sizeof(ss_info), 0);
     printf("Storage Server registered with Naming Server at %s:%d\n", nm_ip, nm_port);
@@ -366,7 +376,7 @@ void* handle_client_request(void* socket_ptr) {
     if (strncmp(buffer, "READ", 4) == 0) {
         // Call the function to read a file
         read_file(buffer + 5, client_socket);
-    } else if (strncmp(buffer, "", 5) == 0) {
+    } else if (strncmp(buffer, "write", 5) == 0) {
         // Call the function to write a file
         write_file(buffer + 6, client_socket);
     } else if (strncmp(buffer, "INFO", 4) == 0) {
