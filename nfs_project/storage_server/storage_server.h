@@ -13,6 +13,7 @@ typedef struct {
     int client_port;
     int nm_port_to_recieve;
     const char *ip;
+    const char* homedir;
 } ServerParams;
 
 void start_storage_server(void* params);

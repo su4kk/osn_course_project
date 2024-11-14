@@ -6,6 +6,7 @@
 #include "../common/utils.h"
 
 #define MAX_CHILDREN 256
+#define CACHE_SIZE 8
 
 typedef struct TrieNode {
     struct TrieNode *children[MAX_CHILDREN];
@@ -15,6 +16,54 @@ typedef struct TrieNode {
 typedef struct {
     TrieNode *root;
 } Trie;
+
+typedef struct {
+    char path[MAX_FILE_PATH_SIZE];
+    FILEINFO file_info;
+} CacheEntry;
+
+
+static CacheEntry cache[CACHE_SIZE];
+static int cache_count = 0;
+
+
+// Function to find an entry in the cache
+FILEINFO *find_in_cache(const char *path) {
+    printf("Finding in cache\n");
+    for (int i = 0; i < cache_count; i++) {
+        if (strcmp(cache[i].path, path) == 0) {
+            // Move the found entry to the front (most recently used)
+            CacheEntry temp = cache[i];
+            for (int j = i; j > 0; j--) {
+                cache[j] = cache[j - 1];
+            }
+            cache[0] = temp;
+            return &cache[0].file_info;
+        }
+    }
+    return NULL;
+}
+
+// Function to add an entry to the cache
+void add_to_cache(const char *path, const FILEINFO *file_info) {
+    printf("Adding %s to cache\n", path);
+    // If the cache is full, remove the least recently used entry
+    if (cache_count == CACHE_SIZE) {
+        cache_count--;
+    }
+
+    // Move all entries one position to the right
+    for (int i = cache_count; i > 0; i--) {
+        cache[i] = cache[i - 1];
+    }
+
+    // Add the new entry to the front (most recently used)
+    strncpy(cache[0].path, path, MAX_FILE_PATH_SIZE);
+    cache[0].file_info = *file_info;
+    cache_count++;
+}
+
+
 
 TrieNode *create_trie_node() {
     printf("Creating trie node\n");
@@ -36,6 +85,7 @@ Trie *create_trie() {
     }
     return trie;
 }
+
 
 void update_file_info(Trie *trie, const StorageServerInfo *ss_info, const char *token) {
     printf("Updating file info via tries for %s\n", token);
@@ -75,6 +125,15 @@ void update_file_info_fromdir(Trie *trie, const FILEINFO *ss_info, const char *t
 
 FILEINFO *find_file_info(Trie *trie, const char *file_path) {
     printf("In function find_file_info\n");
+
+    // Check the cache first
+    FILEINFO *cached_info = find_in_cache(file_path);
+    if (cached_info != NULL) {
+        printf("Cache hit for %s\n", file_path);
+        return cached_info;
+    }
+
+    // If not found in the cache, search the trie
     TrieNode *node = trie->root;
     for (int i = 0; file_path[i] != '\0'; i++) {
         int index = (unsigned char)file_path[i];
@@ -83,6 +142,12 @@ FILEINFO *find_file_info(Trie *trie, const char *file_path) {
         }
         node = node->children[index];
     }
+
+    // Add the found entry to the cache
+    if (node->file_info != NULL) {
+        add_to_cache(file_path, node->file_info);
+    }
+
     return node->file_info;
 }
 
@@ -106,6 +171,15 @@ FILEINFO* delete_file_info(Trie *trie, const char *file_path) {
 
 FILEINFO *find_directory_info(Trie *trie, const char *dir_path) {
     printf("In function find_directory_info\n");
+
+    // Check the cache first
+    FILEINFO *cached_info = find_in_cache(dir_path);
+    if (cached_info != NULL) {
+        printf("Cache hit for %s\n", dir_path);
+        return cached_info;
+    }
+
+    // If not found in the cache, search the trie
     TrieNode *node = trie->root;
     for (int i = 0; dir_path[i] != '\0'; i++) {
         int index = (unsigned char)dir_path[i];
@@ -114,5 +188,11 @@ FILEINFO *find_directory_info(Trie *trie, const char *dir_path) {
         }
         node = node->children[index];
     }
+
+    // Add the found entry to the cache
+    if (node->file_info != NULL) {
+        add_to_cache(dir_path, node->file_info);
+    }
+
     return node->file_info;
 }

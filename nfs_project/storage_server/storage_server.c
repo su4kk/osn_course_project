@@ -6,16 +6,21 @@
 #include <arpa/inet.h>
 #include <stdint.h>
 #include <pthread.h>
-
-#include "storage_server.h"
-#include <sys/socket.h>
+#include <dirent.h>
+#include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
 #include "file_manager.c"
+
+// Define the ThreadArgs structure
+typedef struct {
+    int socket;
+} ThreadArgs;
+
 #include "../common/utils.h"
 
 #define BUFFER_SIZE 256
-#define MAX_PATHS 100
+#define MAX_PATHS 4026
 
 // Array to store accessible file paths
 char accessible_paths[MAX_PATHS][BUFFER_SIZE];
@@ -23,12 +28,11 @@ char CHARBUF[BUFFER_SIZE];
 int num_paths = 0;
 
 // Function declarations
-void handle_create(int nm_sock,  char *path1, char *path2);
+void handle_create(int nm_sock, char *path1, char *path2);
 void handle_delete(int client_sock, const char *path);
 void handle_copy(int client_sock, const char *source_path, const char *dest_path);
 void process_nm_request(int nm_sock);
-void read_paths_from_input();
-
+void scan_directory(const char *homedir);
 
 // Function to get the local IP address
 char* get_local_ip_address() {
@@ -71,6 +75,44 @@ char* get_local_ip_address() {
     return ip_address;
 }
 
+// Function to scan the directory and populate accessible_paths array
+void scan_directory(const char *homedir) {
+    struct dirent *entry;
+    DIR *dp = opendir(homedir);
+
+    if (dp == NULL) {
+        perror("opendir");
+        return;
+    }
+
+    while ((entry = readdir(dp))) {
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+
+        char full_path[BUFFER_SIZE];
+        snprintf(full_path, sizeof(full_path), "%s/%s", homedir, entry->d_name);
+
+        struct stat path_stat;
+        stat(full_path, &path_stat);
+
+        if (S_ISDIR(path_stat.st_mode)) {
+            // Recursively scan subdirectory
+            scan_directory(full_path);
+        } else if (S_ISREG(path_stat.st_mode)) {
+            if (num_paths < MAX_PATHS) {
+                strncpy(accessible_paths[num_paths], full_path, BUFFER_SIZE);
+                num_paths++;
+            } else {
+                fprintf(stderr, "Maximum number of paths reached!\n");
+                break;
+            }
+        }
+    }
+
+    closedir(dp);
+}
+
 // Start the storage server and register with Naming Server
 void start_storage_server(void* params) {
     ServerParams *server_params = (ServerParams *)params;
@@ -78,6 +120,7 @@ void start_storage_server(void* params) {
     int nm_port = server_params->nm_port;
     int client_port = server_params->client_port;
     int nm_port_to_recieve = server_params->nm_port_to_recieve;
+    const char *homedir = server_params->homedir;
     int nm_sock;
     struct sockaddr_in serv_addr;
     StorageServerInfo ss_info;
@@ -86,9 +129,11 @@ void start_storage_server(void* params) {
     ss_info.port_nm = nm_port_to_recieve;
     ss_info.port_client = client_port;
 
+    // Scan the homedir directory and populate accessible_paths array
+    scan_directory(homedir);
+
     // Create comma-separated list of accessible paths
     char paths_list[BUFFER_SIZE * MAX_PATHS] = "";
-    //scanf("%d", &num_paths);
     for (int i = 0; i < num_paths; i++) {
         strcat(paths_list, accessible_paths[i]);
         if (i < num_paths - 1) {
@@ -117,58 +162,19 @@ void start_storage_server(void* params) {
     }
     printf("numpaths: %d\n", num_paths);
     // Send storage server information to the Naming Server
-    printf("%d client port\n",client_port);
+    printf("%d client port\n", client_port);
     send(nm_sock, &ss_info, sizeof(ss_info), 0);
     printf("Storage Server registered with Naming Server at %s:%d\n", nm_ip, nm_port);
     char buffer[BUFFER_SIZE];
     read(nm_sock, &buffer, sizeof(buffer)); // size of charbuf
-    //  read(nm_sock, &CHARBUF, sizeof(BUFFER_SIZE));
-    //  read(nm_sock, &CHARBUF, sizeof(BUFFER_SIZE));
     printf("\n%s\n", buffer);
-    //Process requests from the Naming Server in a loop
+    // Process requests from the Naming Server in a loop
     while (1) {
-        //process_nm_request(nm_sock);
+        // process_nm_request(nm_sock);
     }
 
     close(nm_sock);
 }
-
-
-// Read file paths from input and populate accessible_paths array
-void read_paths_from_input() {
-    char path[BUFFER_SIZE];
-    printf("Enter file paths (one per line). Type 'STOP' to finish:\n");
-
-    while (fgets(path, sizeof(path), stdin)) {
-        // Remove newline character
-        path[strcspn(path, "\n")] = '\0';
-
-        if (strcmp(path, "STOP") == 0) {
-            break;
-        }
-        // Create the file if it doesn't exist
-        int fd = open(path, O_CREAT | O_WRONLY, 0666);
-        if (fd >= 0) {
-            close(fd);
-        } else {
-            fprintf(stderr, "Failed to create file: %s\n", path);
-            continue;
-        }
-        // Store the path in the accessible_paths array
-        if (num_paths < MAX_PATHS) {
-            strncpy(accessible_paths[num_paths], path, BUFFER_SIZE);
-            num_paths++;
-        } else {
-            fprintf(stderr, "Maximum number of paths reached!\n");
-            break;
-        }
-    }
-}
-
-
-typedef struct {
-    int socket;
-} ThreadArgs;
 
 // Thread function to handle requests from the Naming Server
 void* handle_nm_request(void* args) {
@@ -190,9 +196,9 @@ void* handle_nm_request(void* args) {
     sscanf(buffer, "%s %s %s", command, arg1, arg2);
 
     if (strcmp(command, "CREATE") == 0) {
-        create_file(arg1, arg2,new_socket);
+        create_file(arg1, arg2, new_socket);
     } else if (strcmp(command, "DELETE") == 0) {
-        delete_file_or_directory(arg1,new_socket);
+        delete_file_or_directory(arg1, new_socket);
     } else if (strcmp(command, "COPY") == 0) {
         handle_copy(new_socket, arg1, arg2);
     } else {
@@ -261,21 +267,21 @@ void process_nm_request(int nm_port) {
 
     close(nm_sock);
 }
+
 // Handle "CREATE" command to create a file or directory
-void handle_create(int nm_sock,  char *path1, char *path2) {
+void handle_create(int nm_sock, char *path1, char *path2) {
     char full_path[BUFFER_SIZE];
     snprintf(full_path, sizeof(full_path), "%s/%s", path1, path2);
     printf("Creating file: %s\n", full_path);
     int result;
-    
-        int file = open(full_path, O_CREAT | O_WRONLY, 0666);
-        if (file >= 0) {
-            close(file);
-            result = 0;
-        } else {
-            result = -1;
-        }
-    
+
+    int file = open(full_path, O_CREAT | O_WRONLY, 0666);
+    if (file >= 0) {
+        close(file);
+        result = 0;
+    } else {
+        result = -1;
+    }
 
     if (result == 0) {
         const char *response = "CREATE: Success\n";
@@ -290,7 +296,7 @@ void handle_create(int nm_sock,  char *path1, char *path2) {
 void handle_delete(int nm_sock, const char *path) {
     int result;
     struct stat path_stat;
-    
+
     if (stat(path, &path_stat) != 0) {
         result = -1; // Path does not exist
     } else if (S_ISDIR(path_stat.st_mode)) {
@@ -337,8 +343,6 @@ void handle_copy(int nm_sock, const char *source_path, const char *dest_path) {
     const char *response = "COPY: Success\n";
     send(nm_sock, response, strlen(response), 0);
 }
-
-
 
 // Function to handle client connections
 void client_connection(int client_port) {
@@ -394,35 +398,31 @@ void client_connection(int client_port) {
         buffer[bytes_read] = '\0'; // Null-terminate the buffer
         printf("Received message from client: %s\n", buffer);
         // Process client request here
-        if(strncmp(buffer, "READ", 4) == 0){
-            read_file(buffer+5, new_socket);
+        if (strncmp(buffer, "READ", 4) == 0) {
+            read_file(buffer + 5, new_socket);
+        } else if (strncmp(buffer, "write", 5) == 0) {
+            write_file(buffer + 6, new_socket);
+        } else if (strncmp(buffer, "INFO", 4) == 0) {
+            get_file_info(buffer + 5, new_socket);
+        } else if (strncmp(buffer, "STREAM", 6) == 0) {
+            stream_audio_file(buffer + 7, new_socket);
+        } else if (strncmp(buffer, "CREATE", 6) == 0) {
+            create_file(buffer + 7, buffer + 7, new_socket);
+        } else if (strncmp(buffer, "COPY", 4) == 0) {
+            copy_file(buffer + 5, buffer + 5, new_socket);
         }
-        else if(strncmp(buffer, "write", 5) == 0){
-            write_file(buffer+6,  new_socket);
-        }
-        else if(strncmp(buffer, "INFO", 4) == 0){
-            get_file_info(buffer+5, new_socket);
-        }
-        else if(strncmp(buffer, "STREAM", 6) == 0){
-            stream_audio_file(buffer+7, new_socket);
-        }
-        else if(strncmp(buffer, "CREATE", 6) == 0){
-            create_file(buffer+7, buffer+7, new_socket);
-        }
-        else if(strncmp(buffer, "COPY", 4) == 0){
-            copy_file(buffer+5, buffer+5, new_socket);
-        }
-        //read_file(buffer+5, new_socket);
-        //printf("Received message from client: %s\n", buffer);
+        // read_file(buffer+5, new_socket);
+        // printf("Received message from client: %s\n", buffer);
         close(new_socket);
         break; // Exit after handling one client
     }
 
     close(server_fd);
 }
+
 int main(int argc, char const *argv[]) {
-    if (argc < 5) {
-        fprintf(stderr, "Usage: %s <NM_IP> <NM_PORT_to_connect> <CLIENT_PORT> <NM_PORT_TO_RECEIVE> <\n", argv[0]);
+    if (argc < 6) {
+        fprintf(stderr, "Usage: %s <NM_IP> <NM_PORT_to_connect> <CLIENT_PORT> <NM_PORT_TO_RECEIVE> <HOMEDIR>\n", argv[0]);
         return EXIT_FAILURE;
     }
 
@@ -430,13 +430,15 @@ int main(int argc, char const *argv[]) {
     int nm_port = atoi(argv[2]);
     int client_port = atoi(argv[3]);
     int nm_port_receive = atoi(argv[4]);
-    // Read file paths from input
-    read_paths_from_input();
+    const char *homedir = argv[5];
+
+    // Get the local IP address
     char *ip = get_local_ip_address();
+
     // Create threads for client connection and storage server
     pthread_t client_thread, storage_server_thread, nm_thread;
 
-    ServerParams server_params = {nm_ip, nm_port, client_port,nm_port_receive,ip};
+    ServerParams server_params = {nm_ip, nm_port, client_port, nm_port_receive, ip, homedir};
 
     if (pthread_create(&client_thread, NULL, (void *)client_connection, (void *)(intptr_t)client_port) != 0) {
         perror("Failed to create thread for client connection");

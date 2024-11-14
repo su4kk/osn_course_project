@@ -8,14 +8,19 @@
 //#include "../common/utils.h"
 #include <stdbool.h>
 #include "naming_utils.c"
+
 static StorageServerInfo storage_servers[MAX_CONNECTIONS];
 
-//static FILEINFO files[MAX_FILES];
+
+
+
 static int server_count = 0;
 static int filecount = 0;
 
 static Trie *file_trie;
 //Haandle create command
+
+
 void handle_command_create(ClientConnection *client_conn, char *command, char *arg1, char *arg2) {
     printf("Processing CREATE command for file: %s\n", arg2);
     FILEINFO *dir_info = find_directory_info(file_trie, arg1);
