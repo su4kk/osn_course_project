@@ -12,15 +12,18 @@
 #include <fcntl.h>
 #include "file_manager.c"
 #include "../common/utils.h"
+#include <signal.h>
 
 // Define the ThreadArgs structure
 typedef struct {
     int socket;
 } ThreadArgs;
 
-
+int ac=0;
 
 #define MAX_PATHS 4026
+char global_nm_ip[INET_ADDRSTRLEN];
+int global_nm_port;
 
 // Array to store accessible file paths
 char accessible_paths[MAX_PATHS][BUFFER_SIZE];
@@ -33,6 +36,7 @@ void handle_delete(int client_sock, const char *path);
 void handle_copy(int client_sock, const char *source_path, const char *dest_path);
 void process_nm_request(int nm_sock);
 void scan_directory(const char *homedir);
+void* handle_ss_request(void* args);
 
 // Function to get the local IP address
 char* get_local_ip_address() {
@@ -134,7 +138,7 @@ void start_storage_server(void* params) {
     strncpy(ss_info.ip, server_params->ip, INET_ADDRSTRLEN);
     ss_info.port_nm = nm_port_to_recieve;
     ss_info.port_client = client_port;
-
+    ss_info.ss_port = server_params->ss_port;
     // Scan the homedir directory and populate accessible_paths array
     scan_directory(homedir);
     //printf("Scanned directory\n");
@@ -171,8 +175,10 @@ void start_storage_server(void* params) {
     }
     printf("numpaths: %d\n", num_paths);
     // Send storage server information to the Naming Server
-    
     printf("%d client port\n", client_port);
+    const char register_message[BUFFER_SIZE] = "REGISTER";
+    send(nm_sock, register_message, strlen(register_message), 0);
+    sleep(10);
     send(nm_sock, &ss_info, sizeof(ss_info), 0);
     printf("Storage Server registered with Naming Server at %s:%d\n", nm_ip, nm_port);
     char buffer[BUFFER_SIZE];
@@ -181,8 +187,13 @@ void start_storage_server(void* params) {
     // Process requests from the Naming Server in a loop
     while (1) {
         // process_nm_request(nm_sock);
+        // Send a heartbeat message to the Naming Server every 5 seconds
+        const char heartbeat_message[BUFFER_SIZE] = "HEARTBEAT";
+        send(nm_sock, heartbeat_message, strlen(heartbeat_message), 0);
+        sleep(5);
     }
-
+    const char stop_message[BUFFER_SIZE] = "STOP";
+    send(nm_sock, stop_message, strlen(stop_message), 0);
     close(nm_sock);
 }
 
@@ -379,6 +390,41 @@ void* handle_client_request(void* socket_ptr) {
     } else if (strncmp(buffer, "write", 5) == 0) {
         // Call the function to write a file
         write_file(buffer + 6, client_socket);
+        // Check if the write command has --sync at the end
+        if (strstr(buffer, "--sync") == NULL) {
+            // Send write command to storage server
+            int nm_sock;
+            struct sockaddr_in serv_addr;
+
+            if ((nm_sock = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
+            perror("Socket creation error");
+            close(client_socket);
+            return NULL;
+            }
+
+            serv_addr.sin_family = AF_INET;
+            serv_addr.sin_port = htons(global_nm_port);
+
+            if (inet_pton(AF_INET, global_nm_ip, &serv_addr.sin_addr) <= 0) {
+            perror("Invalid address/ Address not supported");
+            close(nm_sock);
+            close(client_socket);
+            return NULL;
+            }
+
+            if (connect(nm_sock, (struct sockaddr *)&serv_addr, sizeof(serv_addr)) < 0) {
+            perror("Connection to Storage Server failed");
+            close(nm_sock);
+            close(client_socket);
+            return NULL;
+            }
+
+            char write_command[BUFFER_SIZE];
+            snprintf(write_command, sizeof(write_command), "write %s", buffer + 6);
+            send(nm_sock, write_command, strlen(write_command), 0);
+            close(nm_sock);
+        
+        }
     } else if (strncmp(buffer, "INFO", 4) == 0) {
         // Call the function to get file info
         get_file_info(buffer + 5, client_socket);
@@ -461,10 +507,107 @@ void client_connection(int client_port) {
 }
 
 }
+void handle_sigint(int sig) {
+    ac = 1;
+    sleep(2);
+    exit(0); // Stop the program
+}
+// Thread function to handle requests from other storage servers     
+
+// Process requests from other storage servers
+void process_ss_request(int ss_port) {
+    int ss_sock;
+    struct sockaddr_in serv_addr;
+
+    // Create socket to listen for requests from other storage servers
+    if ((ss_sock = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
+        perror("Socket creation error");
+        return;
+    }
+
+    serv_addr.sin_family = AF_INET;
+    serv_addr.sin_addr.s_addr = INADDR_ANY;
+    serv_addr.sin_port = htons(ss_port);
+
+    if (bind(ss_sock, (struct sockaddr *)&serv_addr, sizeof(serv_addr)) < 0) {
+        perror("Bind failed");
+        close(ss_sock);
+        return;
+    }
+
+    if (listen(ss_sock, 3) < 0) {
+        perror("Listen failed");
+        close(ss_sock);
+        return;
+    }
+
+    printf("Listening for requests from other storage servers on port %d...\n", ss_port);
+
+    while (1) {
+        int new_socket;
+        struct sockaddr_in client_addr;
+        socklen_t addr_len = sizeof(client_addr);
+
+        if ((new_socket = accept(ss_sock, (struct sockaddr *)&client_addr, &addr_len)) < 0) {
+            perror("Accept failed");
+            continue;
+        }
+
+        // Create a new thread to handle the request
+        pthread_t thread_id;
+        ThreadArgs* thread_args = malloc(sizeof(ThreadArgs));
+        thread_args->socket = new_socket;
+
+        if (pthread_create(&thread_id, NULL, handle_ss_request, thread_args) != 0) {
+            perror("Failed to create thread for other storage server request");
+            close(new_socket);
+            free(thread_args);
+        }
+
+        // Detach the thread to allow it to clean up after itself
+        pthread_detach(thread_id);
+    }
+
+    close(ss_sock);
+}
+void* handle_ss_request(void* args) {
+    ThreadArgs* thread_args = (ThreadArgs*)args;
+    int new_socket = thread_args->socket;
+    char buffer[BUFFER_SIZE];
+    char command[BUFFER_SIZE], arg1[BUFFER_SIZE], arg2[BUFFER_SIZE];
+
+    int bytes_received = recv(new_socket, buffer, sizeof(buffer), 0);
+    if (bytes_received <= 0) {
+        perror("Failed to receive data from other storage server");
+        close(new_socket);
+        free(thread_args);
+        return NULL;
+    }
+
+    buffer[bytes_received] = '\0';
+    printf("Received message from other storage server: %s\n", buffer);
+    sscanf(buffer, "%s %s %s", command, arg1, arg2);
+
+    if (strcmp(command, "COPY") == 0) {
+        handle_copy(new_socket, arg1, arg2);
+    } else {
+        const char *response = "ERROR: Invalid command from other storage server\n";
+        send(new_socket, response, strlen(response), 0);
+    }
+
+    close(new_socket);
+    free(thread_args);
+    return NULL;
+}
+
 
 int main(int argc, char const *argv[]) {
-    if (argc < 6) {
-        fprintf(stderr, "Usage: %s <NM_IP> <NM_PORT_to_connect> <CLIENT_PORT> <NM_PORT_TO_RECEIVE> <HOMEDIR>\n", argv[0]);
+    
+
+    
+    //signal(SIGINT, handle_sigint);
+    if (argc < 7) {
+        fprintf(stderr, "Usage: %s <NM_IP> <NM_PORT_to_connect> <CLIENT_PORT> <NM_PORT_TO_RECEIVE>  <ss_port_to_connect_other_ss> <HOMEDIR>\n", argv[0]);
         return EXIT_FAILURE;
     }
 
@@ -472,15 +615,18 @@ int main(int argc, char const *argv[]) {
     int nm_port = atoi(argv[2]);
     int client_port = atoi(argv[3]);
     int nm_port_receive = atoi(argv[4]);
-    const char *homedir = argv[5];
-
+    int ss_port = atoi(argv[5]);
+    const char *homedir = argv[6];
+    
+    strncpy(global_nm_ip, nm_ip, INET_ADDRSTRLEN);
+    global_nm_port = nm_port;
     // Get the local IP address
     char *ip = get_local_ip_address();
 
     // Create threads for client connection and storage server
     pthread_t client_thread, storage_server_thread, nm_thread;
 
-    ServerParams server_params = {nm_ip, nm_port, client_port, nm_port_receive, ip, homedir};
+    ServerParams server_params = {nm_ip, nm_port, client_port, nm_port_receive, ip, homedir,ss_port};
 
     if (pthread_create(&client_thread, NULL, (void *)client_connection, (void *)(intptr_t)client_port) != 0) {
         perror("Failed to create thread for client connection");
@@ -496,6 +642,14 @@ int main(int argc, char const *argv[]) {
         perror("Failed to create thread for naming server request processing");
         exit(EXIT_FAILURE);
     }
+    pthread_t ss_thread;
+
+    if (pthread_create(&ss_thread, NULL, (void *)process_ss_request, (void *)(intptr_t)ss_port) != 0) {
+        perror("Failed to create thread for storage server request processing");
+        exit(EXIT_FAILURE);
+    }
+
+    pthread_join(ss_thread, NULL);
 
     pthread_join(nm_thread, NULL);
     // Wait for threads to finish (they won't in this infinite loop scenario)

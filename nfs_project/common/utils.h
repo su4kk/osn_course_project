@@ -20,7 +20,13 @@ typedef struct {
     char ip[INET_ADDRSTRLEN];
     int port_nm;
     int port_client;
-    char accessible_paths[BUFFER_SIZE]; // Paths that are accessible
+    char accessible_paths[BUFFER_SIZE]; 
+    int ss_port;
+    int is_active;// Paths that are accessible
+    char backup_ip1[INET_ADDRSTRLEN];
+    int backup_port1;
+    char backup_ip2[INET_ADDRSTRLEN];
+    int backup_port2;
 } StorageServerInfo;
 
 

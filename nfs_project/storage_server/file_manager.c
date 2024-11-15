@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <dirent.h>
 #include <stdbool.h>
+#include <pthread.h>
 //#include "../common/utils.h"
 
 
@@ -92,6 +93,7 @@ void read_file(const char *file_path, int client_socket) {
 }
 
 void write_file(const char *file_path, int client_socket) {
+    
     pthread_mutex_lock(&lock2);
     for (int i = 0; i < num_files_being_read; i++) {
         if (strcmp(files_being_read[i], file_path) == 0) {

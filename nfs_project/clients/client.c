@@ -141,10 +141,10 @@ void write_file(int sock, const char *file_path) {
         printf("Response from storage server: %s\n", response);
     }
     char *sync_flag = strstr(file_path, " --sync");
-    if (sync_flag != NULL) {
+    if (sync_flag == NULL) {
         printf("Waiting for synchronous write confirmation\n");
         char sync_response[BUFFER_SIZE];
-        int bytes_received = recv(ss_sock, sync_response, sizeof(sync_response), 0);
+        int bytes_received = recv(sock, sync_response, sizeof(sync_response), 0);
         if (bytes_received > 0) {
             sync_response[bytes_received] = '\0';
             printf("Synchronous write response: %s\n", sync_response);
@@ -196,6 +196,16 @@ void get_file_info(int sock, const char *file_path) {
     if (bytes_received > 0) {
         response[bytes_received] = '\0';
         printf("File Info: %s\n", response);
+    }
+    char *sync_flag = strstr(file_path, " --sync");
+    if (sync_flag != NULL) {
+        printf("Waiting for synchronous write confirmation\n");
+        char sync_response[BUFFER_SIZE];
+        int bytes_received = recv(sock, sync_response, sizeof(sync_response), 0);
+        if (bytes_received > 0) {
+            sync_response[bytes_received] = '\0';
+            printf("Synchronous write response: %s\n", sync_response);
+        }
     }
 
     close(ss_sock);
@@ -267,51 +277,29 @@ void stream_audio_file(int sock, const char *file_path) {
     snprintf(file_request, sizeof(file_request), "STREAM %s", file_info.file_path);
     send(ss_sock, file_request, strlen(file_request), 0);
     
-    // Receive audio data from storage server and play it
-    AudioData data;
-    data.sock = ss_sock;
-    // Open a temporary file to store the received audio data
-    // Initialize PortAudio
-    PaError err = Pa_Initialize();
-    if (err != paNoError) {
-        fprintf(stderr, "PortAudio error: %s\n", Pa_GetErrorText(err));
-        close(ss_sock);
-        return;
-    }
-
-    PaStream *stream;
-    err = Pa_OpenDefaultStream(&stream,
-                               0, // no input channels
-                               2, // stereo output
-                               paFloat32, // sample format
-                               44100, // sample rate
-                               FRAMES_PER_BUFFER,
-                               audioCallback,
-                               &data);
-    if (err != paNoError) {
-        fprintf(stderr, "PortAudio error: %s\n", Pa_GetErrorText(err));
-        Pa_Terminate();
-        close(ss_sock);
-        return;
-    }
-
-    err = Pa_StartStream(stream);
-    if (err != paNoError) {
-        fprintf(stderr, "PortAudio error: %s\n", Pa_GetErrorText(err));
-        Pa_CloseStream(stream);
-        Pa_Terminate();
-        close(ss_sock);
-        return;
-    }
-    int bytes_received;
     char buffer[BUFFER_SIZE];
-    printf("Streaming audio from file: %s\n", file_path);
-    while ((bytes_received = recv(ss_sock, buffer, sizeof(buffer), 0)) > 0) {
-        if (Pa_WriteStream(stream, buffer, bytes_received / sizeof(float)) != paNoError) {
-            fprintf(stderr, "PortAudio error while writing to stream\n");
-            break;
-        }
+    FILE *pipe = popen("mpv --no-terminal -", "w");  // Use - to read from stdin
+    if (!pipe) {
+        perror("Failed to open audio player");
+        close(ss_sock);
+        exit(EXIT_FAILURE);
     }
+
+    // Read incoming data and pass it to mpv
+    int bytes_received;
+    while ((bytes_received = recv(ss_sock, buffer, BUFFER_SIZE, 0)) > 0) {
+        fwrite(buffer, 1, bytes_received, pipe);  // Write the received data to mpv
+        fflush(pipe);  // Ensure the data is immediately sent to the player
+    }
+
+    if (bytes_received == 0) {
+        printf("Streaming completed\n");
+    } else {
+        perror("Error receiving data");
+    }
+
+    // Clean up
+    fclose(pipe);
     close(ss_sock);
 }
 

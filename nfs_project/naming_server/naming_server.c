@@ -5,6 +5,7 @@
 #include <unistd.h>
 #include <pthread.h>
 #include <stdint.h>
+#include <sys/time.h>
 //#include "../common/utils.h"
 #include <stdbool.h>
 #include "naming_utils.c"
@@ -20,7 +21,18 @@ static int filecount = 0;
 static Trie *file_trie;
 //Haandle create command
 
+typedef struct {
+    char ip[INET_ADDRSTRLEN];
+    int port;
+    char ss_ip[INET_ADDRSTRLEN];
+    int ss_port;
+    char file_path[MAX_FILE_PATH_SIZE];
+    int status;
+    int active;
+} ClientInfo;
 
+static ClientInfo write_clients[MAX_CONNECTIONS];
+static int write_client_count = 0;
 void handle_command_create(ClientConnection *client_conn, char *command, char *arg1, char *arg2) {
     printf("Processing CREATE command for file: %s\n", arg2);
     FILEINFO *dir_info = find_directory_info(file_trie, arg1);
@@ -99,8 +111,44 @@ void handle_command_write(ClientConnection *client_conn, char *command, char *ar
         send(client_conn->socket_fd, response, strlen(response), 0);
         return;
     }
+    // Check if the command has --sync at the end
     printf("File found at IP: %s, Port: %d\n", file_info->ip, file_info->port_client);
     send(client_conn->socket_fd, file_info, sizeof(FILEINFO), 0);
+    bool has_sync = strstr(command, "--sync") != NULL;
+
+    if (!has_sync) {
+        // Append the client to the list of write clients
+        if (write_client_count < MAX_CONNECTIONS) {
+            strcpy(write_clients[write_client_count].ip, inet_ntoa(client_conn->client_addr.sin_addr));
+            write_clients[write_client_count].port = ntohs(client_conn->client_addr.sin_port);
+            strcpy(write_clients[write_client_count].ss_ip, file_info->ip);
+            write_clients[write_client_count].ss_port = file_info->port_client;
+            strcpy(write_clients[write_client_count].file_path, arg1);
+            write_clients[write_client_count].status = 0;
+            write_clients[write_client_count].active = 1;
+            write_client_count++;
+            while(1){
+                if(write_clients[write_client_count-1].status == 1 || write_clients[write_client_count-1].status == 2){
+                    if (write_clients[write_client_count-1].status == 2){
+                        char *response = "Write failed\n";
+                        send(client_conn->socket_fd, response, strlen(response), 0);
+                    }
+                    else{
+                    char *response = "Write completed\n";
+                    send(client_conn->socket_fd, response, strlen(response), 0);
+                    write_clients[write_client_count-1].active = 0;
+                    break;
+                }
+            }
+            
+        } 
+       
+    }
+    }
+     else {
+            printf("Maximum write clients reached.\n");
+        }
+    
     // Implement the logic to handle WRITE command
 }
 void handle_command_info(ClientConnection *client_conn, char *arg1) {
@@ -271,119 +319,106 @@ void process_client_command(ClientConnection *client_conn, char *command) {
         char *response = "STOP\n";
         send(client_conn->socket_fd, response, strlen(response), 0);
     }
-    /* else{
-            // Search for directory
-            FILEINFO *dir_info = find_directory_info(file_trie, arg1);
-            if (dir_info == NULL) {
-                char *response = "Directory not found\n";
-                send(client_conn->socket_fd, response, strlen(response), 0);
-                return;
-            }
-            printf("Directory found at IP: %s, Port: %d\n", dir_info->ip, dir_info->port_client);
-
-            // Connect to the storage server with the obtained IP and Port
-            int nm_port = -1;
-            for (int i = 0; i < server_count; i++) {
-                if ((strcmp(storage_servers[i].ip, dir_info->ip) == 0) && (storage_servers[i].port_client == dir_info->port_client)) {
-                    nm_port = storage_servers[i].port_nm;
-                    break;
-                }
-            }
-
-            if (nm_port == -1) {
-                perror("No matching storage server found");
-                return;
-            }
-
-            int storage_sock;
-            struct sockaddr_in storage_addr;
-            // Create socket
-            if ((storage_sock = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
-                perror("Socket creation error");
-                return;
-            }
-
-            storage_addr.sin_family = AF_INET;
-            storage_addr.sin_port = htons(nm_port);
-
-            // Convert IP address from text to binary form
-            if (inet_pton(AF_INET, dir_info->ip, &storage_addr.sin_addr) <= 0) {
-                perror("Invalid address/ Address not supported");
-                close(storage_sock);
-                return;
-            }
-
-            // Connect to the storage server
-            if (connect(storage_sock, (struct sockaddr *)&storage_addr, sizeof(storage_addr)) < 0) {
-                perror("Connection to storage server failed");
-                close(storage_sock);
-                return;
-            }
-
-            printf("Connected to storage server at IP: %s, Port: %d\n", dir_info->ip, nm_port);
-            // Send the command to the storage server
-            send(storage_sock, command, strlen(command), 0);
-            // Receive the response from the storage server
-            char storage_response[BUFFER_SIZE];
-            int bytes_received = recv(storage_sock, storage_response, sizeof(storage_response), 0);
-            if (bytes_received < 0) {
-                perror("Failed to receive response from storage server");
-                close(storage_sock);
-                return;
-            }
-            storage_response[bytes_received] = '\0'; // Null-terminate the response
-            printf("Response from storage server: %s\n", storage_response);
-
-            // Send the response back to the client
-            send(client_conn->socket_fd, storage_response, bytes_received, 0);
-            close(storage_sock);
-        } */
-    //else {
-    //    printf("Unknown command: %s\n", cmd);
-    //}
 }
-
-
 
 
 // Function to handle each storage server connection in a new thread
 void *handle_storage_server(void *socket_desc) {
     int sock = *(int *)socket_desc;
     free(socket_desc); // Free dynamically allocated memory
-
-    StorageServerInfo ss_info;
-    read(sock, &ss_info, sizeof(ss_info));
-
-    // Store storage server info
-    if (server_count < MAX_CONNECTIONS) {
-        storage_servers[server_count++] = ss_info;
-        printf("Storage Server Registered:\n");
-        printf("IP: %s\n", ss_info.ip);
-        printf("NM Port: %d\n", ss_info.port_nm);
-        printf("Client Port: %d\n", ss_info.port_client);
-        printf("Accessible Paths: %s\n", ss_info.accessible_paths);
-        // Tokenize accessible paths using comma as delimiter
-        char *token = strtok(ss_info.accessible_paths, ",");
-        while (token != NULL) {
-            //update_file_info(files, &filecount, &ss_info, token);
-            update_file_info(file_trie, &ss_info, token);
-            token = strtok(NULL, ",");
-        }
-    } else {
-        printf("Maximum storage servers reached.\n");
+    char buffer100[BUFFER_SIZE];
+    int bytes_received = recv(sock, buffer100, sizeof(buffer100) - 1, 0);
+    if (bytes_received < 0) {
+        perror("Failed to receive message from storage server");
+        close(sock);
+        return NULL;
     }
-    /* for(int i = 0; i < filecount; i++){  // debug
-        printf("File Path: %s\n", files[i].file_path);
-    } */
+    buffer100[bytes_received] = '\0'; // Null-terminate the received string
+    printf("Received message from storage server: %s\n", buffer100);
+    if (strcmp(buffer100, "REGISTER") == 0) {
+        StorageServerInfo ss_info;
+        read(sock, &ss_info, sizeof(ss_info));
+        int mode = 1;
+        // Store storage server info
+        for (int i = 0; i < server_count; i++) {
+            if (storage_servers[i].is_active == 0 &&
+                strcmp(storage_servers[i].ip, ss_info.ip) == 0 &&
+                storage_servers[i].port_nm == ss_info.port_nm &&
+                storage_servers[i].port_client == ss_info.port_client &&
+                storage_servers[i].ss_port == ss_info.ss_port) {
+                storage_servers[i].is_active = 1;
+                printf("Storage Server Reconnected:\n");
+                mode = 0;
+                break;
+            }
+        }
+        if(mode == 1){
+            if (server_count < MAX_CONNECTIONS) {
+                storage_servers[server_count++] = ss_info;
+                printf("Storage Server Registered:\n");
+                printf("IP: %s\n", ss_info.ip);
+                printf("NM Port: %d\n", ss_info.port_nm);
+                printf("Client Port: %d\n", ss_info.port_client);
+                printf("Accessible Paths: %s\n", ss_info.accessible_paths);
+                printf ("Storage Server Port: %d\n", ss_info.ss_port);
+                ss_info.is_active=1;
+                // Tokenize accessible paths using comma as delimiter
+                char *token = strtok(ss_info.accessible_paths, ",");
+                while (token != NULL) {
+                    //update_file_info(files, &filecount, &ss_info, token);
+                    update_file_info(file_trie, &ss_info, token);
+                    token = strtok(NULL, ",");
+                }
+            } else {
+                printf("Maximum storage servers reached.\n");
+        }
+        }
+        char initial_message[BUFFER_SIZE] = "STORAGE_SERVER";
+        printf("Sending initial message to storage server%d\n",strlen(initial_message));
+        send(sock, initial_message, strlen(initial_message), 0);
+        char heartbeat[BUFFER_SIZE];
+        struct timeval timeout;
+        timeout.tv_sec = 5;
+        timeout.tv_usec = 0;
 
-    // Send initial message to identify as a storage server
-    char initial_message[BUFFER_SIZE] = "STORAGE_SERVER";
-    printf("Sending initial message to storage server%d\n",strlen(initial_message));
-    send(sock, initial_message, strlen(initial_message), 0);
-     while(1){}
-    printf("storage server disconnected\n");
-    close(sock);
-    return NULL;
+        setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, (const char*)&timeout, sizeof timeout);
+
+        while (1) {
+            int bytes_received = recv(sock, heartbeat, sizeof(heartbeat) - 1, 0);
+            if (bytes_received <= 0) {
+                printf("Heartbeat not received. Breaking the loop.\n");
+                break;
+            }
+            heartbeat[bytes_received] = '\0';
+            printf("Heartbeat received: %s\n", heartbeat);
+        }
+        ss_info.is_active=0;
+        for (int i = 0; i < write_client_count; i++) {
+            if (write_clients[i].active && strcmp(write_clients[i].ss_ip, ss_info.ip) == 0 && write_clients[i].ss_port == ss_info.port_client) {
+                write_clients[i].status = 2;
+            }
+        }
+        printf("storage server disconnected\n");
+        close(sock);
+        
+    }
+    else
+    {
+        if (strncmp(buffer100, "write", 5) == 0) {
+            char write_command[BUFFER_SIZE];
+            char arg1[BUFFER_SIZE];
+            sscanf(buffer100, "%s %s", write_command, arg1);
+
+            for (int i = 0; i < write_client_count; i++) {
+                if (strcmp(write_clients[i].file_path, arg1) == 0) {
+                    write_clients[i].status = 1;
+                    break;
+                }
+            }
+            
+        }
+        close(sock);
+    }
 }
 
 // Function to initialize the Naming Server
