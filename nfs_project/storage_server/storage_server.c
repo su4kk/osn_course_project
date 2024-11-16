@@ -11,7 +11,7 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include "file_manager.c"
-#include "../common/utils.h"
+// #include "../common/utils.h"
 #include <signal.h>
 
 // Define the ThreadArgs structure
@@ -387,8 +387,9 @@ void* handle_client_request(void* socket_ptr) {
     if (strncmp(buffer, "READ", 4) == 0) {
         // Call the function to read a file
         read_file(buffer + 5, client_socket);
-    } else if (strncmp(buffer, "write", 5) == 0) {
+    } else if (strncmp(buffer, "WRITE", 5) == 0) {
         // Call the function to write a file
+        printf("is it coming here ?\n");
         write_file(buffer + 6, client_socket);
         // Check if the write command has --sync at the end
         if (strstr(buffer, "--sync") == NULL) {
@@ -434,10 +435,49 @@ void* handle_client_request(void* socket_ptr) {
     } else if (strncmp(buffer, "CREATE", 6) == 0) {
         // Call the function to create a file or directory
         create_file(buffer + 7, buffer + 7, client_socket);
-    } else if (strncmp(buffer, "COPY", 4) == 0) {
+    } else if (strncmp(buffer, "COPY_FILE", 9) == 0) {
         // Call the function to copy a file
-        copy_file(buffer + 5, buffer + 5, client_socket);
-    } else {
+        copy_to_file(buffer + 10, client_socket);
+        if (strstr(buffer, "--sync") == NULL) {
+            // Send write command to storage server
+            int nm_sock;
+            struct sockaddr_in serv_addr;
+
+            if ((nm_sock = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
+            perror("Socket creation error");
+            close(client_socket);
+            return NULL;
+            }
+
+            serv_addr.sin_family = AF_INET;
+            serv_addr.sin_port = htons(global_nm_port);
+
+            if (inet_pton(AF_INET, global_nm_ip, &serv_addr.sin_addr) <= 0) {
+            perror("Invalid address/ Address not supported");
+            close(nm_sock);
+            close(client_socket);
+            return NULL;
+            }
+
+            if (connect(nm_sock, (struct sockaddr *)&serv_addr, sizeof(serv_addr)) < 0) {
+            perror("Connection to Storage Server failed");
+            close(nm_sock);
+            close(client_socket);
+            return NULL;
+            }
+
+            char write_command[BUFFER_SIZE];
+            snprintf(write_command, sizeof(write_command), "write %s", buffer + 6);
+            send(nm_sock, write_command, strlen(write_command), 0);
+            close(nm_sock);
+        }
+    } 
+    else if(strncmp(buffer,"COPY_FOLDER",11)==0)
+    {
+        printf("coming here");
+        copy_from_folder(buffer+12,client_socket);
+    }
+    else {
         // Send an error response for an unrecognized command
         const char *response = "ERROR: Unknown command\n";
         send(client_socket, response, strlen(response), 0);

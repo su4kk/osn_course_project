@@ -9,7 +9,9 @@
 #include <dirent.h>
 #include <stdbool.h>
 #include <pthread.h>
-//#include "../common/utils.h"
+#include<arpa/inet.h>
+#include "../common/utils.h"
+
 
 
 
@@ -92,97 +94,248 @@ void read_file(const char *file_path, int client_socket) {
     close(fd);
 }
 
-void write_file(const char *file_path, int client_socket) {
+// void write_file(const char *file_path, int client_socket) {
     
+//     pthread_mutex_lock(&lock2);
+//     for (int i = 0; i < num_files_being_read; i++) {
+//         if (strcmp(files_being_read[i], file_path) == 0) {
+//             const char *response = "Another client is reading to this file";
+//             send(client_socket, response, strlen(response), 0);
+//             pthread_mutex_unlock(&lock);
+//             return;
+//         }
+//     }
+//     printf("Writing to file: %s\n", file_path);
+//     char *sync_flag = strstr(file_path, " --sync");
+//     char new_file_path[BUFFER_SIZE];
+//     if (sync_flag != NULL) {
+//         size_t path_len = sync_flag - file_path;
+//         strncpy(new_file_path, file_path, path_len);
+//         new_file_path[path_len] = '\0';
+//         file_path = new_file_path;
+//     }
+//     pthread_mutex_lock(&lock);
+//     add_accessible_path(file_path);
+//     pthread_mutex_unlock(&lock);
+//     char buffer[MAX_WRITE_SIZE];
+//     ssize_t bytes_received;
+   
+//     read(client_socket, buffer, sizeof(buffer)) ;
+//     if (bytes_received < 0) {
+//         perror("Failed to receive data from client");
+//     }
+//     // ssize_t bytes_written = write(client_socket, buffer, strlen(buffer));
+//     // if (bytes_written < 0) {
+//     //     perror("Failed to write to file");
+//     // }
+//     printf("%s\n", buffer);
+    
+//     if(sync_flag == NULL){
+//     const char *response = "Data received for asynchronous writing";
+//     send(client_socket, response, strlen(response), 0);
+    
+//     for (ssize_t i = 0; i < strlen(buffer); i += CHUNK_SIZE) {
+//         // Open the file for appending
+//         FILE *file = fopen(file_path, "a");
+//         printf("%s\n", file_path);
+//         if (file == NULL) {
+//             perror("Failed to open file");
+//             return;
+//         }
+
+//         ssize_t chunk_size = (strlen(buffer) - i) < CHUNK_SIZE ? (strlen(buffer)- i) : CHUNK_SIZE;
+//         printf("Writing chunk of size %ld\n", chunk_size);
+//         size_t bytes_written = fwrite(buffer + i, 1, chunk_size, file);
+//         if (bytes_written < chunk_size) {
+//             perror("Failed to write to file");
+//             fclose(file);
+//             return;
+//         }
+
+//         // Close the file after writing each chunk
+//         fclose(file);
+
+//         // Wait 0.5 seconds after writing each chunk
+//         usleep(500000); // 0.5 seconds
+//     }
+//     }
+//     else{
+//         const char *response = "Data received for synchronous writing";
+//         send(client_socket, response, strlen(response), 0);
+//         printf("%s\n", file_path);
+//         FILE *file = fopen(file_path, "a");
+//         if (file == NULL) {
+//             perror("Failed to open file");
+//             return;
+//         }
+//         size_t bytes_written = fwrite(buffer, 1, strlen(buffer), file);
+//         if (bytes_written < strlen(buffer)) {
+//             perror("Failed to write to file");
+//             fclose(file);
+//             return;
+//         }
+//         fclose(file);
+//         printf("Data written to file: %s\n", file_path);
+//         const char *completion_message = "Write operation completed";
+//         send(client_socket, completion_message, strlen(completion_message), 0);
+//     }
+//     pthread_mutex_lock(&lock);
+//     delete_accessible_path(file_path);
+//     pthread_mutex_unlock(&lock);
+//     printf("Data written to file: %s\n", file_path);
+    
+//    // close(fd);
+// }
+
+void write_file(const char *file_path, int client_socket) {
     pthread_mutex_lock(&lock2);
     for (int i = 0; i < num_files_being_read; i++) {
         if (strcmp(files_being_read[i], file_path) == 0) {
-            const char *response = "Another client is reading to this file";
+            const char *response = "Another client is reading this file";
             send(client_socket, response, strlen(response), 0);
-            pthread_mutex_unlock(&lock);
+            pthread_mutex_unlock(&lock2);
             return;
         }
     }
+    pthread_mutex_unlock(&lock2);
+
     printf("Writing to file: %s\n", file_path);
+
+    char buffer[MAX_WRITE_SIZE];
+    ssize_t bytes_received = read(client_socket, buffer, sizeof(buffer));
+    if (bytes_received < 0) {
+        perror("Failed to receive data from client");
+        return;
+    }
+    buffer[bytes_received] = '\0'; // Null-terminate buffer
+
     char *sync_flag = strstr(file_path, " --sync");
     char new_file_path[BUFFER_SIZE];
-    if (sync_flag != NULL) {
+    if (sync_flag) {
         size_t path_len = sync_flag - file_path;
         strncpy(new_file_path, file_path, path_len);
         new_file_path[path_len] = '\0';
         file_path = new_file_path;
     }
-    pthread_mutex_lock(&lock);
-    add_accessible_path(file_path);
-    pthread_mutex_unlock(&lock);
-    char buffer[MAX_WRITE_SIZE];
-    ssize_t bytes_received;
-   
-    read(client_socket, buffer, sizeof(buffer)) ;
-    if (bytes_received < 0) {
-        perror("Failed to receive data from client");
+
+    FILE *file = fopen(file_path, "a");
+    if (!file) {
+        perror("Failed to open file");
+        return;
     }
-    // ssize_t bytes_written = write(client_socket, buffer, strlen(buffer));
-    // if (bytes_written < 0) {
-    //     perror("Failed to write to file");
-    // }
-    printf("%s\n", buffer);
-    
-    if(sync_flag == NULL){
-    const char *response = "Data received for asynchronous writing";
-    send(client_socket, response, strlen(response), 0);
-    
-    for (ssize_t i = 0; i < strlen(buffer); i += CHUNK_SIZE) {
-        // Open the file for appending
-        FILE *file = fopen(file_path, "a");
-        printf("%s\n", file_path);
-        if (file == NULL) {
-            perror("Failed to open file");
-            return;
+
+    if (!sync_flag) {
+        const char *response = "Data received for asynchronous writing";
+        send(client_socket, response, strlen(response), 0);
+
+        for (ssize_t i = 0; i < bytes_received; i += CHUNK_SIZE) {
+            ssize_t chunk_size = (bytes_received - i) < CHUNK_SIZE ? (bytes_received - i) : CHUNK_SIZE;
+            size_t bytes_written = fwrite(buffer + i, 1, chunk_size, file);
+            if (bytes_written < chunk_size) {
+                perror("Failed to write to file");
+                fclose(file);
+                return;
+            }
+            usleep(500000); // Wait 0.5 seconds
         }
-
-        ssize_t chunk_size = (strlen(buffer) - i) < CHUNK_SIZE ? (strlen(buffer)- i) : CHUNK_SIZE;
-        printf("Writing chunk of size %ld\n", chunk_size);
-        size_t bytes_written = fwrite(buffer + i, 1, chunk_size, file);
-        if (bytes_written < chunk_size) {
-            perror("Failed to write to file");
-            fclose(file);
-            return;
-        }
-
-        // Close the file after writing each chunk
-        fclose(file);
-
-        // Wait 0.5 seconds after writing each chunk
-        usleep(500000); // 0.5 seconds
-    }
-    }
-    else{
+    } else {
         const char *response = "Data received for synchronous writing";
         send(client_socket, response, strlen(response), 0);
-        printf("%s\n", file_path);
-        FILE *file = fopen(file_path, "a");
-        if (file == NULL) {
-            perror("Failed to open file");
-            return;
-        }
-        size_t bytes_written = fwrite(buffer, 1, strlen(buffer), file);
-        if (bytes_written < strlen(buffer)) {
+
+        size_t bytes_written = fwrite(buffer, 1, bytes_received, file);
+        if (bytes_written < bytes_received) {
             perror("Failed to write to file");
             fclose(file);
             return;
         }
-        fclose(file);
-        printf("Data written to file: %s\n", file_path);
-        const char *completion_message = "Write operation completed";
-        send(client_socket, completion_message, strlen(completion_message), 0);
     }
-    pthread_mutex_lock(&lock);
-    delete_accessible_path(file_path);
-    pthread_mutex_unlock(&lock);
+
+    fclose(file);
     printf("Data written to file: %s\n", file_path);
-    
-   // close(fd);
+}
+void copy_from_folder(const char* file_path, int client_socket) {
+    printf("Entering function with path: %s\n", file_path);
+
+    FILEINFO dest;
+    int bytes_received = 0;
+
+    while (bytes_received < sizeof(dest)) {
+        int z = read(client_socket, ((char*)&dest) + bytes_received, sizeof(dest) - bytes_received);
+        if (z <= 0) {
+            perror("Error receiving file info");
+            return;
+        }
+        bytes_received += z;
+    }
+    printf("File Info:\nPath: %s\nIP: %s\nPort: %d\n",
+           dest.file_path, dest.ip, dest.port_client);
+}
+
+void copy_to_file(const char *file_path, int client_socket) {
+    pthread_mutex_lock(&lock2);
+    for (int i = 0; i < num_files_being_read; i++) {
+        if (strcmp(files_being_read[i], file_path) == 0) {
+            const char *response = "Another client is reading this file";
+            send(client_socket, response, strlen(response), 0);
+            pthread_mutex_unlock(&lock2);
+            return;
+        }
+    }
+    pthread_mutex_unlock(&lock2);
+
+    printf("Writing to file: %s\n", file_path);
+
+    char buffer[MAX_WRITE_SIZE];
+    ssize_t bytes_received = read(client_socket, buffer, sizeof(buffer));
+    if (bytes_received < 0) {
+        perror("Failed to receive data from client");
+        return;
+    }
+    buffer[bytes_received] = '\0'; // Null-terminate buffer
+
+    char *sync_flag = strstr(file_path, " --sync");
+    char new_file_path[BUFFER_SIZE];
+    if (sync_flag) {
+        size_t path_len = sync_flag - file_path;
+        strncpy(new_file_path, file_path, path_len);
+        new_file_path[path_len] = '\0';
+        file_path = new_file_path;
+    }
+
+    FILE *file = fopen(file_path, "w");
+    if (!file) {
+        perror("Failed to open file");
+        return;
+    }
+
+    if (!sync_flag) {
+        const char *response = "Data received for asynchronous writing";
+        send(client_socket, response, strlen(response), 0);
+
+        for (ssize_t i = 0; i < bytes_received; i += CHUNK_SIZE) {
+            ssize_t chunk_size = (bytes_received - i) < CHUNK_SIZE ? (bytes_received - i) : CHUNK_SIZE;
+            size_t bytes_written = fwrite(buffer + i, 1, chunk_size, file);
+            if (bytes_written < chunk_size) {
+                perror("Failed to write to file");
+                fclose(file);
+                return;
+            }
+            usleep(500000); // Wait 0.5 seconds
+        }
+    } else {
+        const char *response = "Data received for synchronous writing";
+        send(client_socket, response, strlen(response), 0);
+
+        size_t bytes_written = fwrite(buffer, 1, bytes_received, file);
+        if (bytes_written < bytes_received) {
+            perror("Failed to write to file");
+            fclose(file);
+            return;
+        }
+    }
+
+    fclose(file);
+    printf("Data written to file: %s\n", file_path);
 }
 
 void get_file_info(const char *file_path, int client_socket) {

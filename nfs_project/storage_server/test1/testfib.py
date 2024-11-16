@@ -1,3 +1,1 @@
-import myModule
-
-print(myModule.fib(10))
+againwhat is this againaejfnjecndjnokay again this needs to be donehelloek aur

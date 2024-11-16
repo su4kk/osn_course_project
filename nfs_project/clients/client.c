@@ -33,7 +33,7 @@ void connect_to_server(const char *ip, int port, int *sock) {
 void read_file(int sock, const char *file_path) {
     char request[BUFFER_SIZE];
     snprintf(request, sizeof(request), "READ %s", file_path);
-    printf("commadn sent to ns is %s\n",request);
+    printf("command sent to ns is %s\n",request);
     send(sock, request, strlen(request), 0);
 
     FILEINFO  file_info;
@@ -86,6 +86,142 @@ void read_file(int sock, const char *file_path) {
 
     close(ss_sock);
 }
+int connect_to_server2(const char *ip, int port) {
+    int sock = socket(AF_INET, SOCK_STREAM, 0);
+    if (sock == -1) {
+        perror("Socket creation failed");
+        return -1;
+    }
+
+    struct sockaddr_in server_addr = {0};
+    server_addr.sin_family = AF_INET;
+    server_addr.sin_port = htons(port);
+
+    if (inet_pton(AF_INET, ip, &server_addr.sin_addr) <= 0) {
+        perror("Invalid IP address");
+        close(sock);
+        return -1;
+    }
+
+    if (connect(sock, (struct sockaddr *)&server_addr, sizeof(server_addr)) < 0) {
+        perror("Connection failed");
+        close(sock);
+        return -1;
+    }
+
+    return sock;
+}
+
+void copy_file(int sock, const char *source_path, const char *dest_path) {
+    // Step 1: Send the COPY command to the naming server
+    char request[BUFFER_SIZE];
+    snprintf(request, sizeof(request), "COPY %s %s", source_path, dest_path);
+    printf("COMMAND SENT TO NS: %s\n", request);
+    send(sock, request, strlen(request), 0);
+
+    // Step 2: Receive the FILEINFO array from the naming server
+    // FILEINFO file_info_array[2];
+    // int bytes_received = recv(sock, file_info_array, sizeof(file_info_array), 0);
+    // if (bytes_received <= 0) {
+    //     printf("Failed to receive file information from server.\n");
+    //     return;
+    // }
+
+    // // Validate the received metadata
+    // if (file_info_array[0].port_client == 0) {
+    //     printf("Source file not found.\n");
+    //     return;
+    // }
+    // if (file_info_array[1].port_client == 0) {
+    //     printf("Destination file not found.\n");
+    //     return;
+    // }
+
+    // // Print metadata for debugging
+    // printf("Source File Info:\nPath: %s\nIP: %s\nPort: %d\n",
+    //        file_info_array[0].file_path, file_info_array[0].ip, file_info_array[0].port_client);
+    // printf("Destination File Info:\nPath: %s\nIP: %s\nPort: %d\n",
+    //        file_info_array[1].file_path, file_info_array[1].ip, file_info_array[1].port_client);
+
+    // // Step 3: Connect to the source storage server
+    // int source_sock = connect_to_server2(file_info_array[0].ip, file_info_array[0].port_client);
+    // if (source_sock == -1) {
+    //     printf("Failed to connect to source server.\n");
+    //     return;
+    // }
+
+    // // Send READ command to the source server
+    // snprintf(request, sizeof(request), "READ %s", file_info_array[0].file_path);
+    // send(source_sock, request, strlen(request), 0);
+
+    // // Receive file data from the source server
+    // char file_data[BUFFER_SIZE];
+    // int total_bytes_received = 0, bytes_read;
+    // char *file_buffer = malloc(BUFFER_SIZE); // Dynamic allocation for file data
+    // if (!file_buffer) {
+    //     perror("Memory allocation failed");
+    //     close(source_sock);
+    //     return;
+    // }
+    // while ((bytes_read = recv(source_sock, file_data, sizeof(file_data), 0)) > 0) {
+    //     file_buffer = realloc(file_buffer, total_bytes_received + bytes_read);
+    //     if (!file_buffer) {
+    //         perror("Memory reallocation failed");
+    //         close(source_sock);
+    //         return;
+    //     }
+    //     memcpy(file_buffer + total_bytes_received, file_data, bytes_read);
+    //     total_bytes_received += bytes_read;
+    // }
+    // close(source_sock);
+
+    // if (total_bytes_received == 0) {
+    //     printf("Failed to read file data from source server.\n");
+    //     free(file_buffer);
+    //     return;
+    // }
+
+    // printf("File data read from source (%d bytes).\n", total_bytes_received);
+    // printf("%s",file_buffer);
+    // // Step 4: Connect to the destination storage server
+    // int dest_sock = connect_to_server2(file_info_array[1].ip, file_info_array[1].port_client);
+    // if (dest_sock == -1) {
+    //     printf("Failed to connect to destination server.\n");
+    //     free(file_buffer);
+    //     return;
+    // }
+
+    // // Send WRITE command to the destination server
+    // snprintf(request, sizeof(request), "WRITE %s", file_info_array[1].file_path);
+    // send(dest_sock, request, strlen(request), 0);
+    // // Send the file data to the destination server
+    // // int bytes_sent = send(dest_sock, file_buffer, total_bytes_received, 0);
+    // // if (bytes_sent != total_bytes_received) {
+    // //     printf("Failed to send complete file data to destination server.\n");
+    // // } else {
+    // //     printf("File data successfully copied to destination (%d bytes).\n", bytes_sent);
+    // // }
+    // send(dest_sock, file_buffer, strlen(file_buffer), 0);
+    // // Cleanup
+    // char response[BUFFER_SIZE];
+    // int bytes_received2 = recv(dest_sock, response, sizeof(response), 0);
+    // if (bytes_received2 > 0) {
+    //     response[bytes_received2] = '\0';
+    //     printf("Response from storage server: %s\n", response);
+    // }
+    // char *sync_flag = strstr(dest_path, " --sync");
+    // if (sync_flag == NULL) {
+    //     printf("Waiting for synchronous write confirmation\n");
+    //     char sync_response[BUFFER_SIZE];
+    //     int bytes_received3 = recv(sock, sync_response, sizeof(sync_response), 0);
+    //     if (bytes_received3 > 0) {
+    //         sync_response[bytes_received3] = '\0';
+    //         printf("Synchronous write response: %s\n", sync_response);
+    //     }
+    // }
+    // close(dest_sock);
+    // free(file_buffer);
+}
 
 void write_file(int sock, const char *file_path) {
     char request[BUFFER_SIZE];
@@ -127,7 +263,7 @@ void write_file(int sock, const char *file_path) {
     char file_request[BUFFER_SIZE];
     snprintf(file_request, sizeof(file_request), "WRITE %s", file_info.file_path);
     printf("FILE REQUEST: %s\n", file_request);
-    send(ss_sock, file_path, strlen(file_path), 0);
+    send(ss_sock, file_request, strlen(file_request), 0);
     char data[MAX_WRITE_SIZE];
     printf("Enter data to write to the file: ");
     if (fgets(data, sizeof(data), stdin) != NULL) {
@@ -329,18 +465,7 @@ void delete_file(int sock, const char *file_path) {
         printf("Response from NS: %s\n", response);
     }
 }
-void copy_file(int sock, const char *source_path, const char *dest_path) {
-    char request[BUFFER_SIZE];
-    snprintf(request, sizeof(request), "COPY %s %s", source_path, dest_path);
-    send(sock, request, strlen(request), 0);
 
-    char response[BUFFER_SIZE];
-    int bytes_received = recv(sock, response, sizeof(response), 0);
-    if (bytes_received > 0) {
-        response[bytes_received] = '\0';
-        printf("Response from NS: %s\n", response);
-    }
-}
 int print_usage(char *program_name) {
     printf("Usage: %s <ns_ip> <ns_port> <command> [args]\n", program_name);
     printf("Commands:\n");
@@ -448,13 +573,24 @@ int main(int argc, char *argv[]) {
             const char *file_path = args[1];
             const char *file_name = args[2];
             create_file(sock, file_path, file_name);
-        } else if (strcmp(command, "copy") == 0) {
-            if (argc != 6) {
-                print_usage(argv[0]);
-                return EXIT_FAILURE;
+        } else if (strncmp(command, "copy" ,4) == 0) {
+            // if (argc != 6) {
+            //     print_usage(argv[0]);
+            //     return EXIT_FAILURE;
+            // }
+            char *token = strtok(command, " ");
+            char *args[BUFFER_SIZE];
+            int i = 0;
+            printf("is it coming here , %s \n",token);
+            while (token != NULL) {
+            args[i++] = token;
+            printf("%s , %d \n",args[i-1],i-1);
+            token = strtok(NULL, " ");
             }
-            const char *source_path = argv[4];
-            const char *dest_path = argv[5];
+             args[i] = NULL;
+            const char *source_path = args[1];
+            const char *dest_path = args[2];
+            printf("%s , %s",source_path,dest_path);
             copy_file(sock, source_path, dest_path);
         }
         else if (strncmp(command, "info", 4) == 0) {

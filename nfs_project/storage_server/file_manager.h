@@ -5,6 +5,8 @@
 #define BUFFER_SIZE 4096
 void read_file(const char *file_path, int client_socket);
 void write_file(const char *file_path, int client_socket);
+void copy_to_file(const char *file_path, int client_socket);
+void copy_from_folder(const char *file_path, int client_socket);
 void get_file_info(const char *file_path, int client_socket);
 void stream_audio_file(const char *file_path, int client_socket);
 void create_file(const char *file_path, const char *file_name, int client_socket);
