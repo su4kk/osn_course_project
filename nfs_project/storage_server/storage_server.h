@@ -18,5 +18,12 @@ typedef struct {
 
 void start_storage_server(void* params);
 
+#define DELETE_FAILED        601
+#define READ_FAILED          607
+#define WRITE_FAILED         608
+#define INVALID_DELETION     501
+#define FILE_NOT_FOUND       404
+#define OK                   200
+
 #endif // STORAGE_SERVER_H
 

@@ -44,8 +44,8 @@ void read_file(int sock, const char *file_path) {
     //     //printf("%s", response);
     // }
     if(file_info.port_client == 0){
-        printf("File not found\n");
-        return;
+       fprintf(stderr, "Error: File not found\n");
+        exit(FILE_NOT_FOUND);
     }
     printf("File Info:\npath:%s\nip:%s\nport:%d\n", file_info.file_path,file_info.ip,file_info.port_client);
     
@@ -230,10 +230,13 @@ void write_file(int sock, const char *file_path) {
     send(sock, request, strlen(request), 0);
 
     FILEINFO file_info;
-    read(sock, &file_info, sizeof(file_info));
-    if (file_info.port_client == 0) {
-        printf("File not found\n");
-        return;
+    if (read(sock, &file_info, sizeof(file_info)) <= 0) {
+        fprintf(stderr, "Error retrieving file info\n");
+        exit(INFO_RETRIEVAL_FAILED);
+    }
+   if (file_info.port_client == 0) {
+        fprintf(stderr, "Error: File not found\n");
+        exit(FILE_NOT_FOUND);
     }
     printf("File Info:\npath:%s\nip:%s\nport:%d\n", file_info.file_path, file_info.ip, file_info.port_client);
 
@@ -295,10 +298,13 @@ void get_file_info(int sock, const char *file_path) {
     send(sock, request, strlen(request), 0);
 
     FILEINFO file_info;
-    read(sock, &file_info, sizeof(file_info));
-    if (file_info.port_client == 0) {
-        printf("File not found\n");
-        return;
+     if (read(sock, &file_info, sizeof(file_info)) <= 0) {
+        fprintf(stderr, "Error retrieving file info\n");
+        exit(INFO_RETRIEVAL_FAILED);
+    }
+   if (file_info.port_client == 0) {
+        fprintf(stderr, "Error: File not found\n");
+        exit(FILE_NOT_FOUND);
     }
     printf("File Info:\npath:%s\nip:%s\nport:%d\n", file_info.file_path, file_info.ip, file_info.port_client);
 
@@ -380,7 +386,10 @@ void stream_audio_file(int sock, const char *file_path) {
     
 
     FILEINFO file_info;
-    read(sock, &file_info, sizeof(file_info));
+     if (read(sock, &file_info, sizeof(file_info)) <= 0) {
+        fprintf(stderr, "Error retrieving file info\n");
+        exit(INFO_RETRIEVAL_FAILED);
+    }
     if (file_info.port_client == 0) {
         printf( "File not found to receive file info from naming server\n");
         return;
@@ -447,10 +456,13 @@ void create_file(int sock, const char *file_path, const char *file_name) {
 
     char response[BUFFER_SIZE];
     int bytes_received = recv(sock, response, sizeof(response), 0);
-    if (bytes_received > 0) {
+    if (bytes_received <= 0) {
+        fprintf(stderr, "Error creating file\n");
+        exit(CREATE_FAILED);
+    }
+   
         response[bytes_received] = '\0';
         printf("Response from NS: %s\n", response);
-    }
 
 }
 void delete_file(int sock, const char *file_path) {
@@ -460,6 +472,10 @@ void delete_file(int sock, const char *file_path) {
 
     char response[BUFFER_SIZE];
     int bytes_received = recv(sock, response, sizeof(response), 0);
+     if (bytes_received <= 0) {
+        fprintf(stderr, "Error deleting file\n");
+        exit(DELETE_FAILED);
+    }
     if (bytes_received > 0) {
         response[bytes_received] = '\0';
         printf("Response from NS: %s\n", response);

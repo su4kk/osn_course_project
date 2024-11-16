@@ -23,6 +23,14 @@ void create_file(int sock, const char *file_path, const char *file_name);
 void copy_file(int sock, const char *source_path, const char *dest_path);
 int print_usage(char *program_name);
 
+#define DELETE_FAILED        601
+#define CREATE_FAILED        605
+#define INFO_RETRIEVAL_FAILED 606
+#define READ_FAILED          607
+#define WRITE_FAILED         608
+#define INVALID_DELETION     501
+#define FILE_NOT_FOUND       404
+#define OK                   200
 
 
 

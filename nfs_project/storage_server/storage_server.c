@@ -90,7 +90,8 @@ void scan_directory(const char *homedir) {
 
     if (dp == NULL) {
         perror("opendir");
-        return;
+         return FILE_NOT_FOUND;
+
     }
 
     while ((entry = readdir(dp))) {
@@ -102,7 +103,11 @@ void scan_directory(const char *homedir) {
         snprintf(full_path, sizeof(full_path), "%s/%s", homedir, entry->d_name);
 
         struct stat path_stat;
-        stat(full_path, &path_stat);
+        if (stat(full_path, &path_stat) != 0) {
+            perror("stat failed");
+            closedir(dp);
+            return DELETE_FAILED;
+        }
 
         if (S_ISDIR(path_stat.st_mode)) {
             // Recursively scan subdirectory

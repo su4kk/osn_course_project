@@ -8,6 +8,7 @@
 #include <sys/time.h>
 #include<sys/stat.h>
 #include<dirent.h>
+#include <signal.h>
 //#include "../common/utils.h"
 #include <stdbool.h>
 #include "naming_utils.c"
@@ -15,6 +16,49 @@ static StorageServerInfo storage_servers[MAX_CONNECTIONS];
 static int server_count = 0;
 static int filecount = 0;
 
+
+void handleCtrl(int signum) {
+  
+  FILE* fptr = fopen("log.txt", "r");
+     if (fptr == NULL) {
+        fprintf(stderr, "Error opening log file: %s (Error Code: %d)\n", strerror(errno), REQ_UNSERVICED);
+        return REQ_UNSERVICED; 
+    }
+
+    char buffer[BUFFER_SIZE] = {0};
+    size_t bytesRead;
+    while ((bytesRead = fread(buffer, 1, BUFFER_SIZE, fptr)) > 0) {
+        fwrite(buffer, 1, bytesRead, stdout);
+    }
+
+    fclose(fptr);
+}
+
+int insert_log(const int type, const int ss_id, const int ss_or_client_port, const int request_type, const char* request_data, const int status_code) {
+    FILE* fptr = fopen("./log.txt", "a");
+    if (fptr == NULL) {
+        fprintf(stderr, "Error opening log file: %s\n", strerror(errno));
+        return 0;
+    }
+
+    fprintf(fptr, "Communicating with %s\n", (type == SS) ? "Storage Server" : "Client");
+
+if (type == SS) {
+    fprintf(fptr, "Storage Server ID                 : %d\n", ss_id);
+    fprintf(fptr, "Storage Server Port number        : %d\n", ss_or_client_port);
+} else { // CLIENT
+    fprintf(fptr, "NS & client Port number           : %d\n", NS_PORT);
+}
+
+fprintf(fptr, "NS Port number                    : %d\n", NS_PORT);
+fprintf(fptr, "Request type                      : %d\n", request_type);
+fprintf(fptr, "Request data                      : %s\n", request_data);
+fprintf(fptr, "Status                            : %d\n", status_code);
+fprintf(fptr, "\n");
+
+    fclose(fptr);
+    return 1;
+}
 static Trie *file_trie;
 //Haandle create command
 
@@ -36,6 +80,8 @@ void handle_command_create(ClientConnection *client_conn, char *command, char *a
     if (dir_info == NULL) {
         char *response = "Directory not found\n";
         send(client_conn->socket_fd, response, strlen(response), 0);
+         insert_log(CLIENT, client_conn->socket_fd, NS_PORT, CREATE, "Directory not found", FILE_NOT_FOUND); 
+
         return;
     }
     printf("Directory found at IP: %s, Port: %d\n", dir_info->ip, dir_info->port_client);
@@ -50,6 +96,8 @@ void handle_command_create(ClientConnection *client_conn, char *command, char *a
 
     if (nm_port == -1) {
         perror("No matching storage server found");
+        insert_log(CLIENT, client_conn->socket_fd, NS_PORT, CREATE, "No matching storage server found", SERVER_NOT_FOUND); // Log failed command
+
         return;
     }
 
@@ -57,6 +105,8 @@ void handle_command_create(ClientConnection *client_conn, char *command, char *a
     struct sockaddr_in storage_addr;
     if ((storage_sock = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
         perror("Socket creation error");
+        insert_log(CLIENT, client_conn->socket_fd, nm_port, CREATE, "Socket creation failed", 500); // Log failed command
+
         return;
     }
 
@@ -66,12 +116,14 @@ void handle_command_create(ClientConnection *client_conn, char *command, char *a
     if (inet_pton(AF_INET, dir_info->ip, &storage_addr.sin_addr) <= 0) {
         perror("Invalid address/ Address not supported");
         close(storage_sock);
+        insert_log(CLIENT, client_conn->socket_fd, nm_port, CREATE, "Invalid address", 400); // Log failed command
         return;
     }
 
     if (connect(storage_sock, (struct sockaddr *)&storage_addr, sizeof(storage_addr)) < 0) {
         perror("Connection to storage server failed");
         close(storage_sock);
+        insert_log(CLIENT, client_conn->socket_fd, nm_port, CREATE, "Connection failed", 500); // Log failed command
         return;
     }
 
@@ -82,6 +134,7 @@ void handle_command_create(ClientConnection *client_conn, char *command, char *a
     int bytes_received = recv(storage_sock, storage_response, sizeof(storage_response), 0);
     if (bytes_received < 0) {
         perror("Failed to receive response from storage server");
+        insert_log(CLIENT, client_conn->socket_fd, nm_port, CREATE, "Failed to receive response", 500); // Log failed command
         close(storage_sock);
         return;
     }
@@ -92,6 +145,7 @@ void handle_command_create(ClientConnection *client_conn, char *command, char *a
     if (strstr(storage_response, "success") != NULL) {
         char full_path[MAX_FILE_PATH_SIZE];
         snprintf(full_path, sizeof(full_path), "%s/%s", arg1, arg2);
+        insert_log(CLIENT, client_conn->socket_fd, nm_port, CREATE, "File created successfully", OK); // Log success
         update_file_info_fromdir(file_trie, dir_info, full_path);
     }
 
@@ -106,11 +160,15 @@ void handle_command_write(ClientConnection *client_conn, char *command, char *ar
     if (file_info == NULL) {
         char *response = "File not found\n";
         send(client_conn->socket_fd, response, strlen(response), 0);
+        insert_log(CLIENT, client_conn->socket_fd, NS_PORT, WRITE, "File not found", FILE_NOT_FOUND); // Log failed command
+
         return;
     }
     // Check if the command has --sync at the end
     printf("File found at IP: %s, Port: %d\n", file_info->ip, file_info->port_client);
     send(client_conn->socket_fd, file_info, sizeof(FILEINFO), 0);
+    insert_log(CLIENT, client_conn->socket_fd, file_info->port_client, WRITE, "Write request processed", OK); // Log success
+
     bool has_sync = strstr(command, "--sync") != NULL;
 
     if (!has_sync) {
@@ -156,10 +214,14 @@ void handle_command_info(ClientConnection *client_conn, char *arg1) {
     if (file_info == NULL) {
         memset(&empty_file_info, 0, sizeof(FILEINFO));
         send(client_conn->socket_fd, &empty_file_info, sizeof(FILEINFO), 0);
+        insert_log(CLIENT, client_conn->socket_fd, NS_PORT, INFO, "File not found",FILE_NOT_FOUND); // Log failed command
+
         return;
     }
     printf("File found at IP: %s, Port: %d\n", file_info->ip, file_info->port_client);
     send(client_conn->socket_fd, file_info, sizeof(FILEINFO), 0);
+    insert_log(CLIENT, client_conn->socket_fd, file_info->port_client, INFO, "File info sent", OK); // Log success
+
 }
 
 // void handle_command_copy(ClientConnection *client_conn, char *arg1, char *arg2) {
@@ -310,6 +372,7 @@ void handle_command_copy(ClientConnection *client_conn, char *arg1, char *arg2) 
         perror("Unable to retrieve current working directory");
         char *response = "Server error: Unable to retrieve current working directory\n";
         send(client_conn->socket_fd, response, strlen(response), 0);
+        insert_log(CLIENT, client_conn->socket_fd, NS_PORT, COPY, "File not found", FILE_NOT_FOUND); // Log failed command
         return;
     }
     char base_path[BUFFER_SIZE];
@@ -586,11 +649,14 @@ void handle_command_stream(ClientConnection *client_conn, char *arg1) {
         empty_file_info.port_client = 0;
         strcpy(empty_file_info.file_path, "File not found");
         send(client_conn->socket_fd, &empty_file_info, sizeof(FILEINFO), 0);
+    insert_log(CLIENT, client_conn->socket_fd, file_info->port_client, STREAM, "File not found", FILE_NOT_FOUND); // Log success
         return;
     }
 
     printf("File found at IP: %s, Port: %d\n", file_info->ip, file_info->port_client);
     send(client_conn->socket_fd, file_info, sizeof(FILEINFO), 0);
+    insert_log(CLIENT, client_conn->socket_fd, file_info->port_client, STREAM, "Stream request processed", OK); // Log success
+
 }
 
 void handle_command_read(ClientConnection *client_conn, char *arg1) {
@@ -601,11 +667,15 @@ void handle_command_read(ClientConnection *client_conn, char *arg1) {
         char *response = "File not found\n";
         memset(&empty_file_info, 0, sizeof(FILEINFO));
         send(client_conn->socket_fd, &empty_file_info, sizeof(FILEINFO), 0);
+        insert_log(CLIENT, client_conn->socket_fd, NS_PORT, READ, "File not found", FILE_NOT_FOUND); // Log failed command
+
         return;
     }
 
     printf("File found at IP: %s, Port: %d\n", file_info->ip, file_info->port_client);
     send(client_conn->socket_fd, file_info, sizeof(FILEINFO), 0);
+        insert_log(CLIENT, client_conn->socket_fd, NS_PORT, READ, "Read request processed", OK); // Log failed command
+   
 }
 
 // Function to process commands from the client
