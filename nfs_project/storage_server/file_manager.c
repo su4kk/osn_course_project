@@ -253,35 +253,18 @@ void write_file(const char *file_path, int client_socket) {
     fclose(file);
     printf("Data written to file: %s\n", file_path);
 }
-void copy_from_folder(const char* file_path, int client_socket) {
-    printf("Entering function with path: %s\n", file_path);
-
-    FILEINFO dest;
-    int bytes_received = 0;
-
-    while (bytes_received < sizeof(dest)) {
-        int z = read(client_socket, ((char*)&dest) + bytes_received, sizeof(dest) - bytes_received);
-        if (z <= 0) {
-            perror("Error receiving file info");
-            return;
-        }
-        bytes_received += z;
-    }
-    printf("File Info:\nPath: %s\nIP: %s\nPort: %d\n",
-           dest.file_path, dest.ip, dest.port_client);
-}
 
 void copy_to_file(const char *file_path, int client_socket) {
-    pthread_mutex_lock(&lock2);
-    for (int i = 0; i < num_files_being_read; i++) {
-        if (strcmp(files_being_read[i], file_path) == 0) {
-            const char *response = "Another client is reading this file";
-            send(client_socket, response, strlen(response), 0);
-            pthread_mutex_unlock(&lock2);
-            return;
-        }
-    }
-    pthread_mutex_unlock(&lock2);
+    // pthread_mutex_lock(&lock2);
+    // for (int i = 0; i < num_files_being_read; i++) {
+    //     if (strcmp(files_being_read[i], file_path) == 0) {
+    //         const char *response = "Another client is reading this file";
+    //         send(client_socket, response, strlen(response), 0);
+    //         pthread_mutex_unlock(&lock2);
+    //         return;
+    //     }
+    // }
+    // pthread_mutex_unlock(&lock2);
 
     printf("Writing to file: %s\n", file_path);
 
@@ -336,6 +319,96 @@ void copy_to_file(const char *file_path, int client_socket) {
 
     fclose(file);
     printf("Data written to file: %s\n", file_path);
+}
+
+const char* extract_path(const char *path) {
+    static char result[1024];  // Static so the result persists after function returns
+
+    // Find the last occurrence of '/'
+    const char *last_slash = strrchr(path, '/');
+    
+    if (last_slash != NULL) {
+        // Find the last occurrence of '.' (extension delimiter)
+        const char *dot = strrchr(path, '.');
+        
+        // If there's a '.' and it comes after the last '/'
+        if (dot != NULL && dot > last_slash) {
+            // Calculate the length of the portion we want
+            int length = last_slash - path;
+            
+            // Copy the portion before the last slash to the result string
+            strncpy(result, path, length);
+            result[length] = '\0';  // Null-terminate the string
+        } else {
+            // If no extension, just return the portion before the last slash
+            strcpy(result, path);
+        }
+    }
+
+    return result;
+}
+
+void paste_to_folder(const char *file_path, int client_socket) {
+  
+    printf("coming to the fucntion");
+ 
+  char request11[MAX_WRITE_SIZE];
+snprintf(request11, sizeof(request11), "touch \"%s\"", file_path); // Quote the file_path
+printf("%s this is the request\n", request11);
+int ret = system(request11);
+if (ret == -1) {
+    perror("Error executing system command");
+    return 1;
+}
+
+        // return ;
+    // printf("Writing to file: %s\n", file_path);
+
+    char buffer[MAX_WRITE_SIZE];
+    ssize_t bytes_received = read(client_socket, buffer, sizeof(buffer));
+    if (bytes_received < 0) {
+        perror("Failed to receive data from client");
+        return;
+    }
+    buffer[bytes_received] = '\0'; // Null-terminate buffer
+    // printf("%s",buffer);
+     FILE *file = fopen(file_path, "wb");
+    if (file == NULL) {
+        perror("Failed to open file for writing");
+        return;
+    }
+
+    // Write the received binary content to the file
+    size_t bytes_written = fwrite(buffer, 1, bytes_received, file);
+    if (bytes_written < (size_t)bytes_received) {
+        perror("Failed to write all data to file");
+        fclose(file);
+        return;
+    }
+
+    printf("Successfully wrote %zu bytes to file: %s\n", bytes_written, file_path);
+    fclose(file);
+    
+    char request12[MAX_WRITE_SIZE];
+    char directoryPath[1024];
+    char original_path[1024];
+    strcpy(original_path,file_path);
+    printf("%s\n",original_path);
+    const char *updated_path = extract_path(file_path);
+    printf("%s %s \n",original_path,updated_path);
+  snprintf(request12, sizeof(request12), "unzip %s -d %s", original_path,updated_path);
+  printf("%s\n",request12);
+ 
+  int l=system(request12);
+  char star[BUFFER_SIZE];
+  snprintf(star, sizeof(star), "rm -rf %s", original_path);
+  int z=system(star);
+//   char response[BUFFER_SIZE];
+//   strcpy(response,"completed");
+//   printf("%s.response");
+//   send(client_socket,response,strlen(response),0);
+    return;
+   
 }
 
 void get_file_info(const char *file_path, int client_socket) {

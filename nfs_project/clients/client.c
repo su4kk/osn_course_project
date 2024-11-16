@@ -118,7 +118,10 @@ void copy_file(int sock, const char *source_path, const char *dest_path) {
     snprintf(request, sizeof(request), "COPY %s %s", source_path, dest_path);
     printf("COMMAND SENT TO NS: %s\n", request);
     send(sock, request, strlen(request), 0);
-
+      char msg[1024];
+    int z=recv(sock,msg,strlen(msg)-1,0);
+    msg[z]="\0";
+    printf("%s\n",msg);
     // Step 2: Receive the FILEINFO array from the naming server
     // FILEINFO file_info_array[2];
     // int bytes_received = recv(sock, file_info_array, sizeof(file_info_array), 0);

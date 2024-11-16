@@ -364,7 +364,6 @@ void handle_command_info(ClientConnection *client_conn, char *arg1) {
 //     close (dest_socket);
 
 // }
-
 void handle_command_copy(ClientConnection *client_conn, char *arg1, char *arg2) {
     printf("Processing COPY command from %s to %s\n", arg1, arg2);
     char cwd[BUFFER_SIZE];
@@ -372,7 +371,6 @@ void handle_command_copy(ClientConnection *client_conn, char *arg1, char *arg2) 
         perror("Unable to retrieve current working directory");
         char *response = "Server error: Unable to retrieve current working directory\n";
         send(client_conn->socket_fd, response, strlen(response), 0);
-        insert_log(CLIENT, client_conn->socket_fd, NS_PORT, COPY, "File not found", FILE_NOT_FOUND); // Log failed command
         return;
     }
     char base_path[BUFFER_SIZE];
@@ -423,18 +421,27 @@ if (S_ISDIR(dest_stat.st_mode)) {
 // else if (!is_source_dir && !is_dest_dir)
 // {
     // Retrieve file information for source
-    if (is_dest_dir && is_source_dir)
-    {
+if (is_dest_dir && is_source_dir )
+    {    FILEINFO *copied_file_info;
           FILEINFO *source_file_info = find_file_info(file_trie, arg1);
+          if (source_file_info != NULL) {
+    // Allocate memory for a new FILEINFO structure
+copied_file_info = malloc(sizeof(FILEINFO));
+    if (copied_file_info == NULL) {
+        perror("Failed to allocate memory for FILEINFO copy");
+        exit(EXIT_FAILURE);
+    }
+
+    // Copy the contents of source_file_info into copied_file_info
+    memcpy(copied_file_info, source_file_info, sizeof(FILEINFO));
+          }
     if (source_file_info == NULL) {
         char *response = "Source File not found\n";
         send(client_conn->socket_fd, response, strlen(response), 0);
         return;
     }
-    printf("Source File found at IP: %s, Port: %d, Path: %s\n", 
-           source_file_info->ip, source_file_info->port_client, source_file_info->file_path);
-    char request[BUFFER_SIZE];
-    snprintf(request, sizeof(request), "COPY_FOLDER %s\0", source_file_info->file_path);
+   
+   
     int source_socket = socket(AF_INET, SOCK_STREAM, 0);
     struct sockaddr_in source_addr;
     source_addr.sin_family = AF_INET;
@@ -457,15 +464,45 @@ if (S_ISDIR(dest_stat.st_mode)) {
     }
     printf("Destination File found at IP: %s, Port: %d\n", 
            dest_file_info->ip, dest_file_info->port_client);
-               
+     printf("Source File found at IP: %s, Port: %d, Path: %s\n", 
+           copied_file_info->ip, copied_file_info->port_client, copied_file_info->file_path); 
+           int flag=0;
+        if(copied_file_info->port_client==dest_file_info->port_client && strcmp(copied_file_info->ip,dest_file_info->ip)==0)
+        {
+            flag=1;
+        }      
+            char request[BUFFER_SIZE];
+    memset(request,0,sizeof(request));
+    snprintf(request, sizeof(request), "COPY_FOLDER %s %s %d %s %d", copied_file_info->file_path,dest_file_info->ip,dest_file_info->port_client ,dest_file_info->file_path,flag); 
+    printf("%s\n",request);
+
     send(source_socket, request, strlen(request), 0);
-    printf("Sending Destination File found at IP: %s, Port: %d\n", 
-           dest_file_info->ip, dest_file_info->port_client);
-         
-    send(source_socket,dest_file_info,sizeof(FILEINFO),0);
+    sleep(0.5);
+    char msg[1024];
+    int z=recv(source_socket,msg,strlen(msg)-1,0);
+    msg[z]="\0";
+    printf("%s\n",msg);
+    send(client_conn->socket_fd, msg, sizeof(msg), 0);
+    // printf("Sending Destination File found at IP: %s, Port: %d\n", 
+    //        dest_file_info->ip, dest_file_info->port_client);
+    // sleep(0.5);
+    // send(source_socket,dest_file_info,sizeof(FILEINFO),0);
     close (source_socket);
     return;
     }
+if(is_source_dir && !is_dest_dir)
+{
+     char *response = "SOURCE IS A DIRECTORY AND DEST IS A FILE\n";
+        send(client_conn->socket_fd, response, strlen(response), 0);
+        return;
+}
+
+// if(!is_source_dir && is_dest_dir)
+// {
+// char pp[BUFFER_SIZE];
+// snprintf(pp,sizeof(pp),"touch ")
+
+// }
     FILEINFO *source_file_info = find_file_info(file_trie, arg1);
     if (source_file_info == NULL) {
         char *response = "Source File not found\n";
@@ -488,7 +525,7 @@ if (S_ISDIR(dest_stat.st_mode)) {
     }
     char request[BUFFER_SIZE];
     // Request the file from the source server
-     snprintf(request, sizeof(request), "READ %s", source_file_info->file_path);
+    snprintf(request, sizeof(request), "READ %s", source_file_info->file_path);
     send(source_socket, request, strlen(request), 0);
  
     FILEINFO *dest_file_info = find_file_info(file_trie, arg2);
@@ -566,7 +603,6 @@ printf("%s",full_data);
     close (dest_socket);
 
 }
-
 
 void handle_command_delete(ClientConnection *client_conn, char *command, char *arg1) {
     // Check if the path is a file or directory by extension

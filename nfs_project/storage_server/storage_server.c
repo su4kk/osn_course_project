@@ -339,7 +339,167 @@ void handle_delete(int nm_sock, const char *path) {
         send(nm_sock, response, strlen(response), 0);
     }
 }
+void getFileName(const char* path, char* fileName) {
+    // Find the last occurrence of the '/' character
+    const char* lastSlash = strrchr(path, '/');
+    
+    // If a '/' is found, copy the part after it into fileName
+    if (lastSlash != NULL) {
+        strcpy(fileName, lastSlash + 1);  // Copy after the last slash
+    } else {
+        strcpy(fileName, path);  // If no '/' is found, copy the entire path (no directory part)
+    }
+}
+void copy_from_folder(const char* file_path, int client_socket ) {
+    printf("Entering function with path: %s\n", file_path);
+    //char* token = strtok(file_path, " ");
+    //char* args[10];
+    char path[100];
+    char ip[100];
+    int port;
+    char dest_path[100];
+    int flag;
+    sscanf(file_path,"%s %s %d %s %d ",path,ip,&port,&dest_path,&flag);
+    printf("here is the result : %s %s %d %s %d",path,ip,port,dest_path,flag);
+    // char args[4][100]; // Array to store the tokens
+    char command [BUFFER_SIZE];
+    if(flag)
+    {
+        snprintf(command, sizeof(command), "cp -r %s/* %s",path,dest_path );
+        int result = system(command);
+        if (result != 0) {
+            perror("Failed to create directory");
+            return;
+        }
+        return;
+    }
+    else{
 
+        printf("flag not set");
+         char command2 [BUFFER_SIZE];
+    snprintf(command2, sizeof(command2), "zip -r %s.zip -j %s/*", path, path);
+    int result = system(command2);
+    if (result != 0) {
+        perror("Failed to zip folder");
+        return;
+    }
+    char fileName[100];  // Buffer to store the extracted file name
+    
+    getFileName(path, fileName); 
+    printf("%s\n",fileName); 
+    char file_to_send[BUFFER_SIZE];
+    snprintf(file_to_send,sizeof(file_to_send),"%s.zip",path);
+    int fd = open(file_to_send, O_RDONLY);
+    if (fd < 0) {
+        perror("Failed to open file");
+        return 1;
+    }
+
+    // Get the size of the file
+    struct stat file_stat;
+    if (fstat(fd, &file_stat) < 0) {
+        perror("Failed to get file stats");
+        close(fd);
+        return 1;
+    }
+
+    size_t file_size = file_stat.st_size;
+    printf("Zip file size: %zu bytes\n", file_size);
+
+    // Allocate memory for the file contents
+    char *file_contents = (char *)malloc(file_size);
+    if (!file_contents) {
+        perror("Memory allocation failed");
+        close(fd);
+        return 1;
+    }
+
+    // Read the file into the array
+    ssize_t bytes_read = read(fd, file_contents, file_size);
+    if (bytes_read < 0) {
+        perror("Failed to read file");
+        free(file_contents);
+        close(fd);
+        return 1;
+    }
+
+    printf("Read %zd bytes from the zip file.\n", bytes_read);
+
+    // (Optional) Process the file contents
+    // For example, print the first few bytes as a hex dump
+    printf("File contents (first 16 bytes):\n");
+    for (size_t i = 0; i < 16 && i < file_size; i++) {
+        printf("%02x ", (unsigned char)file_contents[i]);
+    }
+    printf("\n");
+
+    // Clean up
+   
+    close(fd);
+    
+    int dest_socket = socket(AF_INET, SOCK_STREAM, 0);
+    struct sockaddr_in source_addr;
+    source_addr.sin_family = AF_INET;
+    source_addr.sin_port = htons(port);
+    inet_pton(AF_INET,ip, &source_addr.sin_addr);
+    if (connect(dest_socket, (struct sockaddr *)&source_addr, sizeof(source_addr)) < 0) {
+        perror("Error connecting to source server");
+        return;
+    }
+char file_to_send2[BUFFER_SIZE];
+    snprintf(file_to_send2,sizeof(file_to_send2),"%s/%s.zip",dest_path,fileName);
+char request2[BUFFER_SIZE];
+snprintf(request2, sizeof(request2), "PASTE_FOLDER %s", file_to_send2);
+send(dest_socket, request2, strlen(request2), 0);
+sleep(2);
+// Send the file content in binary
+ssize_t bytes_sent = send(dest_socket, file_contents, file_size, 0);
+if (bytes_sent < 0) {
+    perror("Failed to send file content");
+    free(file_contents);
+    close(dest_socket);
+    return 1;
+}
+
+printf("Sent %zd bytes of file content.\n", bytes_sent);
+
+// Clean up
+free(file_contents);
+char star[BUFFER_SIZE];
+snprintf(star, sizeof(star), "rm -rf %s", file_to_send);
+int z=system(star);
+close(dest_socket);
+    }
+    // return;
+printf("file successfully copied");
+      char response[1024];
+  strcpy(response,"completed copying");
+  printf("%s",response);
+  send(client_socket,response,strlen(response)+1,0);
+    // }
+    int i = 0;
+    char *token = strtok(file_path, " ");
+    while (token != NULL && i < 4) {
+        printf("%s\n",token);
+        token = strtok(NULL, " ");
+    }
+    // fflush(stdout);
+    // printf("%s %s ",ip,get_local_ip_address());
+    // fflush(stdout);
+    // if(strcmp(ip,get_local_ip_address())==0 )
+    // {
+    //     printf("same storage server");
+    // }
+// // int i=0;
+// while (token != NULL)
+// {
+//     printf("%s\n", token);
+//     // strcpy(token,args[i]);
+//     i+=1; // Print the token
+//     token = strtok(NULL, " "); // Get the next token
+// }
+// printf("%s %s",args[1],args[2]);
+}
 // Handle "COPY" command to copy a file or directory
 void handle_copy(int nm_sock, const char *source_path, const char *dest_path) {
     FILE *src = fopen(source_path, "rb");
@@ -387,8 +547,15 @@ void* handle_client_request(void* socket_ptr) {
     // Null-terminate the buffer to safely work with it as a string
     buffer[bytes_read] = '\0';
     printf("Received message from client: %s\n", buffer);
-
-    // Parse the command and arguments from the client's message
+    if (strncmp(buffer, "PASTE_FOLDER", 12) == 0) {
+        // Call the function to read a file
+    //    printf("bahot hora mera");
+    //  printf("idhar aa rha hai?");
+        paste_to_folder(buffer + 13, client_socket);
+        close(client_socket);
+        return;
+     }
+   
     if (strncmp(buffer, "READ", 4) == 0) {
         // Call the function to read a file
         read_file(buffer + 5, client_socket);
