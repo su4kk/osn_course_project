@@ -358,7 +358,7 @@ printf("%s this is the request\n", request11);
 int ret = system(request11);
 if (ret == -1) {
     perror("Error executing system command");
-    return 1;
+    return ;
 }
 
         // return ;
@@ -458,7 +458,7 @@ void create_file(const char *file_path, const char *file_name, int client_socket
     
 // Check if the file path has an extension
     const char *dot = strrchr(file_name, '.');
-     char command[BUFFER_SIZE];
+     char command[5000];
     if (dot && dot != file_name) {
         // It's a file, send a response to the client
         // Extract the directory path from the full path

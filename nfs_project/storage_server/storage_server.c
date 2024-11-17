@@ -90,7 +90,7 @@ void scan_directory(const char *homedir) {
 
     if (dp == NULL) {
         perror("opendir");
-         return FILE_NOT_FOUND;
+         return ;
 
     }
 
@@ -106,7 +106,7 @@ void scan_directory(const char *homedir) {
         if (stat(full_path, &path_stat) != 0) {
             perror("stat failed");
             closedir(dp);
-            return DELETE_FAILED;
+            return ;
         }
 
         if (S_ISDIR(path_stat.st_mode)) {
@@ -359,7 +359,7 @@ void copy_from_folder(const char* file_path, int client_socket ) {
     int port;
     char dest_path[100];
     int flag;
-    sscanf(file_path,"%s %s %d %s %d ",path,ip,&port,&dest_path,&flag);
+    sscanf(file_path,"%s %s %d %s %d ",path,ip,&port,dest_path,&flag);
     printf("here is the result : %s %s %d %s %d",path,ip,port,dest_path,flag);
     // char args[4][100]; // Array to store the tokens
     char command [BUFFER_SIZE];
@@ -392,7 +392,7 @@ void copy_from_folder(const char* file_path, int client_socket ) {
     int fd = open(file_to_send, O_RDONLY);
     if (fd < 0) {
         perror("Failed to open file");
-        return 1;
+        return ;
     }
 
     // Get the size of the file
@@ -400,7 +400,7 @@ void copy_from_folder(const char* file_path, int client_socket ) {
     if (fstat(fd, &file_stat) < 0) {
         perror("Failed to get file stats");
         close(fd);
-        return 1;
+        return ;
     }
 
     size_t file_size = file_stat.st_size;
@@ -411,7 +411,7 @@ void copy_from_folder(const char* file_path, int client_socket ) {
     if (!file_contents) {
         perror("Memory allocation failed");
         close(fd);
-        return 1;
+        return ;
     }
 
     // Read the file into the array
@@ -420,7 +420,7 @@ void copy_from_folder(const char* file_path, int client_socket ) {
         perror("Failed to read file");
         free(file_contents);
         close(fd);
-        return 1;
+        return ;
     }
 
     printf("Read %zd bytes from the zip file.\n", bytes_read);
@@ -448,7 +448,7 @@ void copy_from_folder(const char* file_path, int client_socket ) {
     }
 char file_to_send2[BUFFER_SIZE];
     snprintf(file_to_send2,sizeof(file_to_send2),"%s/%s.zip",dest_path,fileName);
-char request2[BUFFER_SIZE];
+char request2[5000];
 snprintf(request2, sizeof(request2), "PASTE_FOLDER %s", file_to_send2);
 send(dest_socket, request2, strlen(request2), 0);
 sleep(2);
@@ -458,14 +458,14 @@ if (bytes_sent < 0) {
     perror("Failed to send file content");
     free(file_contents);
     close(dest_socket);
-    return 1;
+    return ;
 }
 
 printf("Sent %zd bytes of file content.\n", bytes_sent);
 
 // Clean up
 free(file_contents);
-char star[BUFFER_SIZE];
+char star[5000];
 snprintf(star, sizeof(star), "rm -rf %s", file_to_send);
 int z=system(star);
 close(dest_socket);
@@ -478,7 +478,9 @@ printf("file successfully copied");
   send(client_socket,response,strlen(response)+1,0);
     // }
     int i = 0;
-    char *token = strtok(file_path, " ");
+char file_path_copy[100];
+strncpy(file_path_copy, file_path, sizeof(file_path_copy));
+char *token = strtok(file_path_copy, " ");
     while (token != NULL && i < 4) {
         printf("%s\n",token);
         token = strtok(NULL, " ");
@@ -553,7 +555,7 @@ void* handle_client_request(void* socket_ptr) {
     //  printf("idhar aa rha hai?");
         paste_to_folder(buffer + 13, client_socket);
         close(client_socket);
-        return;
+        return NULL;
      }
    
     if (strncmp(buffer, "READ", 4) == 0) {

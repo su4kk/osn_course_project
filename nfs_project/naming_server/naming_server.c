@@ -22,7 +22,7 @@ void handleCtrl(int signum) {
   FILE* fptr = fopen("log.txt", "r");
      if (fptr == NULL) {
         fprintf(stderr, "Error opening log file: %s (Error Code: %d)\n", strerror(errno), REQ_UNSERVICED);
-        return REQ_UNSERVICED; 
+        return ; 
     }
 
     char buffer[BUFFER_SIZE] = {0};
@@ -373,11 +373,11 @@ void handle_command_copy(ClientConnection *client_conn, char *arg1, char *arg2) 
         send(client_conn->socket_fd, response, strlen(response), 0);
         return;
     }
-    char base_path[BUFFER_SIZE];
+    char base_path[5000];
     snprintf(base_path, sizeof(base_path), "%s/../storage_server", cwd);
     // Append arguments to the working directory
-    char src_path[BUFFER_SIZE];
-    char dest_path[BUFFER_SIZE];
+    char src_path[5100];
+    char dest_path[5100];
     snprintf(src_path, sizeof(src_path), "%s/%s", base_path, arg1);
     snprintf(dest_path, sizeof(dest_path), "%s/%s", base_path, arg2);
     printf("%s\n",src_path);
@@ -480,7 +480,7 @@ copied_file_info = malloc(sizeof(FILEINFO));
     sleep(0.5);
     char msg[1024];
     int z=recv(source_socket,msg,strlen(msg)-1,0);
-    msg[z]="\0";
+    msg[z]='\0';
     printf("%s\n",msg);
     send(client_conn->socket_fd, msg, sizeof(msg), 0);
     // printf("Sending Destination File found at IP: %s, Port: %d\n", 
@@ -602,6 +602,71 @@ printf("%s",full_data);
     close(source_socket);
     close (dest_socket);
 
+}
+
+void backup(char* arg1 , char* arg2)
+{
+    FILEINFO *copied_file_info;
+        FILEINFO *source_file_info = find_file_info(file_trie, arg1);
+        if (source_file_info != NULL) {
+    // Allocate memory for a new FILEINFO structure
+copied_file_info = malloc(sizeof(FILEINFO));
+    if (copied_file_info == NULL) {
+        perror("Failed to allocate memory for FILEINFO copy");
+        exit(EXIT_FAILURE);
+    }
+
+    // Copy the contents of source_file_info into copied_file_info
+    memcpy(copied_file_info, source_file_info, sizeof(FILEINFO));
+          }
+    if (source_file_info == NULL) {
+        char *response = "Source File not found\n";
+        // send(client_conn->socket_fd, response, strlen(response), 0);
+        return;
+    }
+     int source_socket = socket(AF_INET, SOCK_STREAM, 0);
+    struct sockaddr_in source_addr;
+    source_addr.sin_family = AF_INET;
+    source_addr.sin_port = htons(source_file_info->port_client);
+    inet_pton(AF_INET, source_file_info->ip, &source_addr.sin_addr);
+
+    if (connect(source_socket, (struct sockaddr *)&source_addr, sizeof(source_addr)) < 0) {
+        perror("Error connecting to source server");
+        return;
+    }
+   
+    
+    printf("%s\n",arg2);
+    FILEINFO *dest_file_info = find_file_info(file_trie, arg2);
+    if (dest_file_info == NULL) {
+        char *response = "Dest File not found\n";
+        printf("%s",response);
+        // send(client_conn->socket_fd, response, strlen(response), 0);
+    
+        return;
+    }
+    printf("Destination File found at IP: %s, Port: %d\n", 
+           dest_file_info->ip, dest_file_info->port_client);
+     printf("Source File found at IP: %s, Port: %d, Path: %s\n", 
+           copied_file_info->ip, copied_file_info->port_client, copied_file_info->file_path); 
+           int flag=0;
+        if(copied_file_info->port_client==dest_file_info->port_client && strcmp(copied_file_info->ip,dest_file_info->ip)==0)
+        {
+            flag=1;
+        }  
+         char request[BUFFER_SIZE];
+    memset(request,0,sizeof(request));
+    snprintf(request, sizeof(request), "COPY_FOLDER %s %s %d %s %d", copied_file_info->file_path,dest_file_info->ip,dest_file_info->port_client ,dest_file_info->file_path,flag); 
+    printf("%s\n",request);
+
+    send(source_socket, request, strlen(request), 0);
+    sleep(0.5);  
+     char msg[1024];
+    int z=recv(source_socket,msg,strlen(msg)-1,0);
+    msg[z]='\0';
+    printf("%s\n",msg);
+      close (source_socket);
+      return;
 }
 
 void handle_command_delete(ClientConnection *client_conn, char *command, char *arg1) {
@@ -788,7 +853,7 @@ void *handle_storage_server(void *socket_desc) {
                 printf("Client Port: %d\n", ss_info.port_client);
                 printf("Accessible Paths: %s\n", ss_info.accessible_paths);
                 printf ("Storage Server Port: %d\n", ss_info.ss_port);
-                ss_info.is_active=1;
+                storage_servers[server_count-1].is_active=1;
                 // Tokenize accessible paths using comma as delimiter
                 char *token = strtok(ss_info.accessible_paths, ",");
                 while (token != NULL) {
@@ -800,8 +865,60 @@ void *handle_storage_server(void *socket_desc) {
                 printf("Maximum storage servers reached.\n");
         }
         }
+         if(server_count>=3)
+        {
+            printf("Triggering backup\n");
+            char src_path[BUFFER_SIZE];
+            char *src_folder = strtok(storage_servers[server_count-1].accessible_paths, ",");
+            printf("%s   hahah \n",src_folder);
+              StorageServerInfo *dest_server1 = NULL;
+    StorageServerInfo *dest_server2 = NULL;
+
+    for (int i = server_count - 2; i >= 0; i--) {
+        printf("%d active or not \n",storage_servers[i].is_active);
+        // if (storage_servers[i].is_active) {
+            if (!dest_server1) {
+                dest_server1 = &storage_servers[i];
+            } else if (!dest_server2) {
+                dest_server2 = &storage_servers[i];
+                break;
+            
+        }
+    }
+    if(dest_server1)
+    {
+        printf("Replicating to Server 1 (IP: %s, Port: %d)\n", 
+               dest_server1->ip, dest_server1->ss_port);
+        char arg1[2000];
+        strcpy(arg1,src_folder);
+        char dest_path[BUFFER_SIZE];
+            char *dest_folder = strtok(dest_server1->accessible_paths, ",");
+            char arg2[2000];
+        strcpy(arg2,dest_folder);
+        printf("%s %s\n",arg1,arg2);
+        backup(arg1,arg2);
+    }
+    if(dest_server2)
+    {
+        printf("Replicating to Server 1 (IP: %s, Port: %d)\n", 
+               dest_server2->ip, dest_server2->ss_port);
+        char arg1[2000];
+        strcpy(arg1,src_folder);
+        char dest_path[BUFFER_SIZE];
+            char *dest_folder = strtok(dest_server2->accessible_paths, ",");
+            char arg2[2000];
+        strcpy(arg2,dest_folder);
+        printf("%s %s\n",arg1,arg2);
+        backup(arg1,arg2);
+    }
+    else{
+        printf("no dest server found");
+    }
+            // strcp
+        }
+        
         char initial_message[BUFFER_SIZE] = "STORAGE_SERVER";
-        printf("Sending initial message to storage server%d\n",strlen(initial_message));
+        printf("Sending initial message to storage server%ld\n",strlen(initial_message));
         send(sock, initial_message, strlen(initial_message), 0);
         char heartbeat[BUFFER_SIZE];
         struct timeval timeout;

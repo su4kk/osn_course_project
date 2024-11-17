@@ -1,1 +1,0 @@
-int main(){int a=2;int b=6;return a+b;}2wqefgthjerdgth
