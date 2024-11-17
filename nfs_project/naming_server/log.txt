@@ -1,0 +1,7 @@
+Communicating with Client
+NS & client Port number           : 8081
+NS Port number                    : 8081
+Request type                      : 6
+Request data                      : Read request processed
+Status                            : 200
+

@@ -350,18 +350,40 @@ void getFileName(const char* path, char* fileName) {
         strcpy(fileName, path);  // If no '/' is found, copy the entire path (no directory part)
     }
 }
+void split_path(const char *path, char *parent, char *last) {
+    // Find the last occurrence of '/'
+    const char *last_slash = strrchr(path, '/');
+    
+    if (last_slash == NULL || last_slash == path) {
+        // Handle case where there is no '/' or the path starts with '/'
+        strcpy(parent, "");
+        strcpy(last, path[0] == '/' ? path + 1 : path);
+    } else {
+        // Separate the parent and last folder
+        size_t parent_len = last_slash - path; // Length of parent path
+        strncpy(parent, path, parent_len);
+        parent[parent_len] = '\0'; // Null-terminate the parent path
+        strcpy(last, last_slash + 1); // Copy the last folder name
+    }
+}
 void copy_from_folder(const char* file_path, int client_socket ) {
-    printf("Entering function with path: %s\n", file_path);
+    // printf("Entering function with path: %s\n", file_path);
     //char* token = strtok(file_path, " ");
     //char* args[10];
     char path[100];
-    char ip[100];
+    char ip[100]; char parent[100], last[100];
     int port;
     char dest_path[100];
     int flag;
     sscanf(file_path,"%s %s %d %s %d ",path,ip,&port,dest_path,&flag);
-    printf("here is the result : %s %s %d %s %d",path,ip,port,dest_path,flag);
-    // char args[4][100]; // Array to store the tokens
+    split_path(path, parent, last);
+    int flag2=0;
+    if (parent[0] == '\0') {
+    flag2=1;
+} 
+
+    printf("here is the result : %s %s %d %s %d %s %s\n",path,ip,port,dest_path,flag,parent,last);
+
     char command [BUFFER_SIZE];
     if(flag)
     {
@@ -375,20 +397,43 @@ void copy_from_folder(const char* file_path, int client_socket ) {
     }
     else{
 
-        printf("flag not set");
+        // printf("flag not set");
          char command2 [BUFFER_SIZE];
-    snprintf(command2, sizeof(command2), "zip -r %s.zip -j %s/*", path, path);
+          char original_dir[BUFFER_SIZE];
+
+    // Save the current working directory
+    if (getcwd(original_dir, sizeof(original_dir)) == NULL) {
+        perror("Failed to get current directory");
+        return;
+    }
+         if(flag2==1)
+   {
+    //  printf("ek baar to dhang se chal jao\n");
+   snprintf(command2, sizeof(command2), "zip -r %s.zip %s", path, path);}
+else{  
+    if (chdir(parent) != 0) {
+            perror("Failed to change directory");
+            return;
+        }
+    snprintf(command2, sizeof(command2), "zip -r %s.zip %s" ,last, last);
+     
+}
+
     int result = system(command2);
     if (result != 0) {
         perror("Failed to zip folder");
         return;
     }
+    if (chdir(original_dir) != 0) {
+        perror("Failed to return to the original directory");
+    }
     char fileName[100];  // Buffer to store the extracted file name
     
     getFileName(path, fileName); 
-    printf("%s\n",fileName); 
+   
     char file_to_send[BUFFER_SIZE];
     snprintf(file_to_send,sizeof(file_to_send),"%s.zip",path);
+     printf("%s\n",file_to_send); 
     int fd = open(file_to_send, O_RDONLY);
     if (fd < 0) {
         perror("Failed to open file");
@@ -424,17 +469,6 @@ void copy_from_folder(const char* file_path, int client_socket ) {
     }
 
     printf("Read %zd bytes from the zip file.\n", bytes_read);
-
-    // (Optional) Process the file contents
-    // For example, print the first few bytes as a hex dump
-    printf("File contents (first 16 bytes):\n");
-    for (size_t i = 0; i < 16 && i < file_size; i++) {
-        printf("%02x ", (unsigned char)file_contents[i]);
-    }
-    printf("\n");
-
-    // Clean up
-   
     close(fd);
     
     int dest_socket = socket(AF_INET, SOCK_STREAM, 0);

@@ -869,6 +869,94 @@ void *handle_storage_server(void *socket_desc) {
                 printf("Maximum storage servers reached.\n");
         }
         }
+                if(server_count==3)
+        {
+            printf("Triggering backup for 1 and 2 also \n");
+            char src_path[BUFFER_SIZE];
+            char *src_folder = strtok(storage_servers[0].accessible_paths, ",");
+            printf("%s   hahah \n",src_folder);
+              StorageServerInfo *dest_server1 = NULL;
+    StorageServerInfo *dest_server2 = NULL;
+    if(storage_servers[1].is_active)
+{dest_server1 = &storage_servers[1];}
+    if(storage_servers[2].is_active)
+{dest_server2 = &storage_servers[2];}
+   
+    if(dest_server1)
+    {   strcpy(storage_servers[0].backup_ip1,dest_server1->ip);
+        storage_servers[0].backup_port1=dest_server1->port_client;
+        printf("Backing up to %s %d\n",storage_servers[0].backup_ip1,storage_servers[0].backup_port1);
+        // printf("Replicating to Server 1 (IP: %s, Port: %d)\n", 
+        //        dest_server1->ip, dest_server1->ss_port);
+        char arg1[2000];
+        strcpy(arg1,src_folder);
+        char dest_path[BUFFER_SIZE];
+            char *dest_folder = strtok(dest_server1->accessible_paths, ",");
+            char arg2[2000];
+        strcpy(arg2,dest_folder);
+        printf("%s %s\n",arg1,arg2);
+        backup(arg1,arg2);
+    }
+    if(dest_server2)
+    {
+       strcpy(storage_servers[0].backup_ip2,dest_server2->ip);
+        storage_servers[0].backup_port2=dest_server2->port_client;
+        printf("Backing up to %s %d\n",storage_servers[0].backup_ip2,storage_servers[0].backup_port2);
+        char arg1[2000];
+        strcpy(arg1,src_folder);
+        char dest_path[BUFFER_SIZE];
+            char *dest_folder = strtok(dest_server2->accessible_paths, ",");
+            char arg2[2000];
+        strcpy(arg2,dest_folder);
+        printf("%s %s\n",arg1,arg2);
+        backup(arg1,arg2);
+    }
+    else{
+        printf("no dest server found");
+    }
+     char src_path2[BUFFER_SIZE];
+            char *src_folder2 = strtok(storage_servers[1].accessible_paths, ",");
+            printf("%s   hahah \n",src_folder2);
+              StorageServerInfo *dest_server3 = NULL;
+    StorageServerInfo *dest_server4 = NULL;
+    if(storage_servers[0].is_active)
+{dest_server3 = &storage_servers[0];}
+    if(storage_servers[2].is_active)
+{dest_server4 = &storage_servers[2];}
+   
+    if(dest_server3)
+    {   strcpy(storage_servers[1].backup_ip1,dest_server3->ip);
+        storage_servers[1].backup_port1=dest_server3->port_client;
+        printf("Backing up to %s %d\n",storage_servers[1].backup_ip1,storage_servers[1].backup_port1);
+        // printf("Replicating to Server 1 (IP: %s, Port: %d)\n", 
+        //        dest_server1->ip, dest_server1->ss_port);
+        char arg1[2000];
+        strcpy(arg1,src_folder2);
+        char dest_path[BUFFER_SIZE];
+            char *dest_folder = strtok(dest_server3->accessible_paths, ",");
+            char arg2[2000];
+        strcpy(arg2,dest_folder);
+        printf("%s %s\n",arg1,arg2);
+        backup(arg1,arg2);
+    }
+    if(dest_server4)
+    {
+       strcpy(storage_servers[1].backup_ip2,dest_server4->ip);
+        storage_servers[1].backup_port2=dest_server4->port_client;
+        printf("Backing up to %s %d\n",storage_servers[1].backup_ip2,storage_servers[1].backup_port2);
+        char arg1[2000];
+        strcpy(arg1,src_folder2);
+        char dest_path[BUFFER_SIZE];
+            char *dest_folder = strtok(dest_server4->accessible_paths, ",");
+            char arg2[2000];
+        strcpy(arg2,dest_folder);
+        printf("%s %s\n",arg1,arg2);
+        backup(arg1,arg2);
+    }
+    else{
+        printf("no dest server found");
+    }
+        }
          if(server_count>=3)
         {
             printf("Triggering backup\n");
@@ -923,7 +1011,7 @@ void *handle_storage_server(void *socket_desc) {
     }
             // strcp
         }
-        
+
         char initial_message[BUFFER_SIZE] = "STORAGE_SERVER";
         printf("Sending initial message to storage server%ld\n",strlen(initial_message));
         send(sock, initial_message, strlen(initial_message), 0);
