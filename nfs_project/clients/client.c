@@ -485,6 +485,13 @@ void delete_file(int sock, const char *file_path) {
     }
 }
 
+void list_files(int sock, const char *dir_path){
+    char request[BUFFER_SIZE];
+    snprintf(request, sizeof(request), "LIST %s", dir_path);
+    send(sock, request, strlen(request), 0);
+    
+}
+
 int print_usage(char *program_name) {
     printf("Usage: %s <ns_ip> <ns_port> <command> [args]\n", program_name);
     printf("Commands:\n");
@@ -494,6 +501,8 @@ int print_usage(char *program_name) {
     printf("  stream <file_path>\n");
     printf("  create <file_path> <file_name>\n");
     printf("  copy <source_path> <dest_path>\n");
+    printf("  list <dir_path>\n");
+    printf("  delete <file_path>\n");
 }
 
 
@@ -532,7 +541,7 @@ int main(int argc, char *argv[]) {
             printf("%d\n\n",i);
             if (i != 2) {
                 print_usage(argv[0]);
-                return EXIT_FAILURE;
+                continue;
             }
             const char *file_path = args[1];
             read_file(sock, file_path);
@@ -551,7 +560,7 @@ int main(int argc, char *argv[]) {
             if (i != 2 ){
                 if(i == 3 && strncmp(args[2],"--sync",6)!=0) {
                 print_usage(argv[0]);
-                return EXIT_FAILURE;
+                continue;
                 }
             }
             const char *file_path = args[1];
@@ -570,7 +579,7 @@ int main(int argc, char *argv[]) {
             printf("%d\n\n", i);
             if (i != 2) {
             print_usage(argv[0]);
-            return EXIT_FAILURE;
+            continue;
             }
             const char *file_path = args[1];
             stream_audio_file(sock, file_path);
@@ -587,16 +596,12 @@ int main(int argc, char *argv[]) {
             printf("%d\n\n", i);
             if (i != 3) {
                 print_usage(argv[0]);
-                return EXIT_FAILURE;
+                continue;
             }
             const char *file_path = args[1];
             const char *file_name = args[2];
             create_file(sock, file_path, file_name);
         } else if (strncmp(command, "copy" ,4) == 0) {
-            // if (argc != 6) {
-            //     print_usage(argv[0]);
-            //     return EXIT_FAILURE;
-            // }
             char *token = strtok(command, " ");
             char *args[BUFFER_SIZE];
             int i = 0;
@@ -607,6 +612,10 @@ int main(int argc, char *argv[]) {
             token = strtok(NULL, " ");
             }
              args[i] = NULL;
+            if (i != 3) {
+                print_usage(argv[0]);
+                continue;
+            }
             const char *source_path = args[1];
             const char *dest_path = args[2];
             printf("%s , %s",source_path,dest_path);
@@ -625,7 +634,7 @@ int main(int argc, char *argv[]) {
             printf("%d\n\n", i);
             if (i != 2) {
                 print_usage(argv[0]);
-                return EXIT_FAILURE;
+                continue;
             }
             const char *file_path = args[1];
             get_file_info(sock, file_path);
@@ -643,15 +652,31 @@ int main(int argc, char *argv[]) {
             printf("%d\n\n", i);
             if (i != 2) {
                 print_usage(argv[0]);
-                return EXIT_FAILURE;
+                continue;
             }
             const char *file_path = args[1];
             delete_file(sock, file_path);
         }
-        else if (strcmp(command, "list") == 0) {
+        else if (strncmp(command, "list",4) == 0) {
+            char *token = strtok(command, " ");
+            char *args[BUFFER_SIZE];
+            int i = 0;
+
+            while (token != NULL) {
+                args[i++] = token;
+                token = strtok(NULL, " ");
+            }
+            args[i] = NULL;
+            printf("%d\n\n", i);
+            if (i != 2) {
+                print_usage(argv[0]);
+                continue;
+            }
+            const char *file_path = args[1];
+
             printf("Requesting file list from Naming Server\n");
             char request[BUFFER_SIZE];
-            snprintf(request, sizeof(request), "list");
+            snprintf(request, sizeof(request), "list %s", file_path);
             send(sock, request, strlen(request), 0);
 
             char response[BUFFER_SIZE];
@@ -674,7 +699,7 @@ int main(int argc, char *argv[]) {
         }
          else {
             print_usage(argv[0]);
-            return EXIT_FAILURE;
+            continue;
         }
     }
     close(sock);

@@ -80,7 +80,7 @@ void remove_from_cache(const char *path) {
 
 
 TrieNode *create_trie_node() {
-    printf("Creating trie node\n");
+    //printf("Creating trie node\n");
     TrieNode *node = (TrieNode *)malloc(sizeof(TrieNode));
     if (node) {
         for (int i = 0; i < MAX_CHILDREN; i++) {
@@ -100,33 +100,6 @@ Trie *create_trie() {
     return trie;
 }
 
-void traverse_trie(TrieNode *node, char *path, int depth, int client_socket) {
-    if (node == NULL) {
-        return;
-    }
-
-    if (node->file_info != NULL) {
-        // Send the file path to the client
-        char full_path[MAX_FILE_PATH_SIZE];
-        strncpy(full_path, path, depth);
-        full_path[depth] = '\0';
-        strcat(full_path, "\n");
-        send(client_socket, full_path, strlen(full_path), 0);
-        //printf("sent %s\n", full_path);
-    }
-
-    for (int i = 0; i < MAX_CHILDREN; i++) {
-        if (node->children[i] != NULL) {
-            path[depth] = (char)i;
-            traverse_trie(node->children[i], path, depth + 1, client_socket);
-        }
-    }
-}
-
-void list_files(Trie *trie, int client_socket) {
-    char path[MAX_FILE_PATH_SIZE];
-    traverse_trie(trie->root, path, 0, client_socket);
-}
 
 
 void update_file_info(Trie *trie, const StorageServerInfo *ss_info, const char *token) {
@@ -240,3 +213,48 @@ FILEINFO *find_directory_info(Trie *trie, const char *dir_path) {
     printf("return node->file_info\n");
     return node->file_info;
 }
+
+// listing functions 
+void traverse_trie(TrieNode *node, char *path, int depth, int client_socket) {
+    if (node == NULL) {
+        return;
+    }
+    
+
+    if (node->file_info != NULL) {
+        // Send the file path to the client
+        char full_path[MAX_FILE_PATH_SIZE];
+        strncpy(full_path, path, depth);
+        full_path[depth] = '\0';
+        strcat(full_path, "\n");
+        send(client_socket, full_path, strlen(full_path), 0);
+        //printf("sent %s\n", full_path);
+    }
+
+    for (int i = 0; i < MAX_CHILDREN; i++) {
+        if (node->children[i] != NULL) {
+            path[depth] = (char)i;
+            traverse_trie(node->children[i], path, depth + 1, client_socket);
+        }
+    }
+}
+
+void list_files(Trie* trie, const char *dir_path, int client_socket) {
+    TrieNode *node = trie->root;
+    for (int i = 0; dir_path[i] != '\0'; i++) {
+        //if(node->file_info != NULL) printf("In function traverse_trie: %s\n", node->file_info->file_path);    
+        int index = (unsigned char)dir_path[i];
+        printf("Index: %c\n", index);
+        if (!node->children[index]) {
+            printf("Directory not found\n");
+            return; // Directory not found
+        }
+        node = node->children[index];
+    }
+
+    char path[MAX_FILE_PATH_SIZE];
+    strncpy(path, dir_path, MAX_FILE_PATH_SIZE);
+    int depth = strlen(dir_path);
+    traverse_trie(node, path, depth, client_socket);
+}
+

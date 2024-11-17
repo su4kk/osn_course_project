@@ -806,9 +806,9 @@ void process_client_command(ClientConnection *client_conn, char *command) {
         handle_command_delete(client_conn, command, arg1);
     }
     else if(strcmp(cmd,"list")==0){
-        printf("list command\n");
-        list_files(file_trie,client_conn->socket_fd);
-        char *response = "STOP\n";
+        printf("list command to %s\n", arg1);
+        list_files(file_trie, arg1, client_conn->socket_fd);
+        char* response = "STOP\n";
         send(client_conn->socket_fd, response, strlen(response), 0);
     }
 }
