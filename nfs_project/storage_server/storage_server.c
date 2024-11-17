@@ -382,7 +382,7 @@ void copy_from_folder(const char* file_path, int client_socket ) {
     flag2=1;
 } 
 
-    printf("here is the result : %s %s %d %s %d %s %s\n",path,ip,port,dest_path,flag,parent,last);
+    // printf("here is the result : %s %s %d %s %d %s %s\n",path,ip,port,dest_path,flag,parent,last);
 
     char command [BUFFER_SIZE];
     if(flag)
@@ -433,7 +433,7 @@ else{
    
     char file_to_send[BUFFER_SIZE];
     snprintf(file_to_send,sizeof(file_to_send),"%s.zip",path);
-     printf("%s\n",file_to_send); 
+    //  printf("%s\n",file_to_send); 
     int fd = open(file_to_send, O_RDONLY);
     if (fd < 0) {
         perror("Failed to open file");
@@ -449,7 +449,7 @@ else{
     }
 
     size_t file_size = file_stat.st_size;
-    printf("Zip file size: %zu bytes\n", file_size);
+    // printf("Zip file size: %zu bytes\n", file_size);
 
     // Allocate memory for the file contents
     char *file_contents = (char *)malloc(file_size);
@@ -468,7 +468,7 @@ else{
         return ;
     }
 
-    printf("Read %zd bytes from the zip file.\n", bytes_read);
+    // printf("Read %zd bytes from the zip file.\n", bytes_read);
     close(fd);
     
     int dest_socket = socket(AF_INET, SOCK_STREAM, 0);
@@ -512,8 +512,8 @@ snprintf(star, sizeof(star), "rm -rf %s", file_to_send);
 int z=system(star);
 close(dest_socket);
     }
-    // return;
-printf("file successfully copied");
+//     // return;
+// printf("file successfully copied");
       char response[1024];
   strcpy(response,"completed copying");
   printf("%s",response);
@@ -633,9 +633,15 @@ void* handle_client_request(void* socket_ptr) {
     } else if (strncmp(buffer, "STREAM", 6) == 0) {
         // Call the function to stream an audio file
         stream_audio_file(buffer + 7, client_socket);
-    } else if (strncmp(buffer, "CREATE", 6) == 0) {
-        // Call the function to create a file or directory
-        create_file(buffer + 7, buffer + 7, client_socket);
+    }
+     else if (strncmp(buffer, "DELETE",6) == 0) {
+        delete_file_or_directory(buffer+7, client_socket);
+    } 
+    else if (strncmp(buffer, "CREATE", 6) == 0) {
+      char file[1000];        // Call the function to create a file or directorychar file[1000];
+        char folder [1000];
+        sscanf(buffer+7,"%s %s",folder,file);
+        create_file(folder, file, client_socket);
     } else if (strncmp(buffer, "COPY_FILE", 9) == 0) {
         // Call the function to copy a file
         copy_to_file(buffer + 10, client_socket);
@@ -675,7 +681,7 @@ void* handle_client_request(void* socket_ptr) {
     } 
     else if(strncmp(buffer,"COPY_FOLDER",11)==0)
     {
-        printf("coming here");
+        // printf("coming here");
         copy_from_folder(buffer+12,client_socket);
     }
     else {

@@ -244,11 +244,11 @@ const char* extract_path(const char *path) {
 
 void paste_to_folder(const char *file_path, int client_socket) {
   
-    printf("coming to the fucntion");
+    // printf("coming to the fucntion");
  
   char request11[MAX_WRITE_SIZE];
 snprintf(request11, sizeof(request11), "touch \"%s\"", file_path); // Quote the file_path
-printf("%s this is the request\n", request11);
+// printf("%s this is the request\n", request11);
 int ret = system(request11);
 if (ret == -1) {
     perror("Error executing system command");
@@ -264,7 +264,7 @@ if (bytes_received4 < 0) {
         perror("Failed to receive data from client");
         return;
     }
-    printf("%ld",buffer0);
+    // printf("%ld",buffer0);
     size_t q=buffer0;
     buffer = (char*) malloc(q);
     ssize_t bytes_received = read(client_socket, buffer, buffer0);
@@ -295,11 +295,11 @@ if (bytes_received4 < 0) {
     char directoryPath[1024];
     char original_path[1024];
     strcpy(original_path,file_path);
-    printf("%s\n",original_path);
+    // printf("%s\n",original_path);
     const char *updated_path = extract_path(file_path);
-    printf("%s %s \n",original_path,updated_path);
+    // printf("%s %s \n",original_path,updated_path);
   snprintf(request12, sizeof(request12), "unzip %s -d %s", original_path,updated_path);
-  printf("%s\n",request12);
+//   printf("%s\n",request12);
  
   int l=system(request12);
   char star[BUFFER_SIZE];
@@ -452,14 +452,12 @@ void delete_file_or_directory(const char *path, int client_socket) {
         const char *response = "Directory deleted successfully";
         send(client_socket, response, strlen(response), 0);
     } else {
-        // It's a file, use unlink to remove it
-        char command[BUFFER_SIZE];
-        snprintf(command, sizeof(command), "trash-put %s", path);
-        int result = system(command);
-        if (result != 0) {
-            perror("Failed to delete directory");
-            return;
-        }
+
+        if (remove(path) == 0) {
+        printf("File '%s' deleted successfully.\n", path);
+    } else {
+        perror("Error deleting the file");
+    }
         const char *response = "File deleted successfully";
         send(client_socket, response, strlen(response), 0);
     }
