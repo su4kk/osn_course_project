@@ -364,7 +364,7 @@ if (ret == -1) {
         // return ;
     // printf("Writing to file: %s\n", file_path);
 
-    char buffer[MAX_WRITE_SIZE];
+    char buffer[10000];
     ssize_t bytes_received = read(client_socket, buffer, sizeof(buffer));
     if (bytes_received < 0) {
         perror("Failed to receive data from client");
