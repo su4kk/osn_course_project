@@ -7,6 +7,9 @@
         "pthread.h": "c",
         "dirent.h": "c",
         "inet.h": "c",
-        "fcntl.h": "c"
+        "fcntl.h": "c",
+        "signal.h": "c",
+        "stdlib.h": "c",
+        "naming_server.h": "c"
     }
 }

@@ -29,8 +29,6 @@ typedef struct {
     int backup_port2;
 } StorageServerInfo;
 
-
-
 typedef struct {
     char ip[INET_ADDRSTRLEN];
     int port_client;

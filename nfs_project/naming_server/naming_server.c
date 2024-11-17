@@ -854,7 +854,11 @@ void *handle_storage_server(void *socket_desc) {
                 printf("Accessible Paths: %s\n", ss_info.accessible_paths);
                 printf ("Storage Server Port: %d\n", ss_info.ss_port);
                 storage_servers[server_count-1].is_active=1;
-                // Tokenize accessible paths using comma as delimiter
+                strcpy(storage_servers[server_count - 1].backup_ip1, "");
+                storage_servers[server_count-1].backup_port1=0;
+                strcpy(storage_servers[server_count - 1].backup_ip2, "");
+                storage_servers[server_count-1].backup_port2=0;
+                printf("backup ports and ips are : %s %d %s %d\n",storage_servers[server_count-1].backup_ip1,storage_servers[server_count-1].backup_port1,storage_servers[server_count-1].backup_ip2,storage_servers[server_count-1].backup_port2);
                 char *token = strtok(ss_info.accessible_paths, ",");
                 while (token != NULL) {
                     //update_file_info(files, &filecount, &ss_info, token);
@@ -875,20 +879,22 @@ void *handle_storage_server(void *socket_desc) {
     StorageServerInfo *dest_server2 = NULL;
 
     for (int i = server_count - 2; i >= 0; i--) {
-        printf("%d active or not \n",storage_servers[i].is_active);
-        // if (storage_servers[i].is_active) {
+        // printf("%d active or not \n",storage_servers[i].is_active);
+        if (storage_servers[i].is_active) {
             if (!dest_server1) {
                 dest_server1 = &storage_servers[i];
             } else if (!dest_server2) {
                 dest_server2 = &storage_servers[i];
                 break;
-            
+            }
         }
     }
     if(dest_server1)
-    {
-        printf("Replicating to Server 1 (IP: %s, Port: %d)\n", 
-               dest_server1->ip, dest_server1->ss_port);
+    {   strcpy(storage_servers[server_count-1].backup_ip1,dest_server1->ip);
+        storage_servers[server_count-1].backup_port1=dest_server1->port_client;
+        printf("Backing up to %s %d\n",storage_servers[server_count-1].backup_ip1,storage_servers[server_count-1].backup_port1);
+        // printf("Replicating to Server 1 (IP: %s, Port: %d)\n", 
+        //        dest_server1->ip, dest_server1->ss_port);
         char arg1[2000];
         strcpy(arg1,src_folder);
         char dest_path[BUFFER_SIZE];
@@ -900,8 +906,9 @@ void *handle_storage_server(void *socket_desc) {
     }
     if(dest_server2)
     {
-        printf("Replicating to Server 1 (IP: %s, Port: %d)\n", 
-               dest_server2->ip, dest_server2->ss_port);
+       strcpy(storage_servers[server_count-1].backup_ip2,dest_server2->ip);
+        storage_servers[server_count-1].backup_port2=dest_server2->port_client;
+        printf("Backing up to %s %d\n",storage_servers[server_count-1].backup_ip2,storage_servers[server_count-1].backup_port2);
         char arg1[2000];
         strcpy(arg1,src_folder);
         char dest_path[BUFFER_SIZE];

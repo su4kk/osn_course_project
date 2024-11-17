@@ -452,6 +452,14 @@ char request2[5000];
 snprintf(request2, sizeof(request2), "PASTE_FOLDER %s", file_to_send2);
 send(dest_socket, request2, strlen(request2), 0);
 sleep(2);
+ssize_t bytes_sent2 = send(dest_socket,&file_size, sizeof(file_size), 0);
+if (bytes_sent2 < 0) {
+    perror("Failed to send file content");
+    free(file_contents);
+    close(dest_socket);
+    return ;
+}
+sleep(0.5);
 // Send the file content in binary
 ssize_t bytes_sent = send(dest_socket, file_contents, file_size, 0);
 if (bytes_sent < 0) {

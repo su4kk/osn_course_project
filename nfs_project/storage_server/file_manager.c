@@ -13,8 +13,6 @@
 #include "../common/utils.h"
 
 
-
-
 #define MAX_PATHS 4026
 char files_being_accessed[MAX_PATHS][BUFFER_SIZE];
 int num_files_being_accessed = 0;
@@ -363,9 +361,17 @@ if (ret == -1) {
 
         // return ;
     // printf("Writing to file: %s\n", file_path);
-
-    char buffer[10000];
-    ssize_t bytes_received = read(client_socket, buffer, sizeof(buffer));
+     char *buffer= (char*) malloc(10000);
+size_t buffer0;
+ssize_t bytes_received4 = read(client_socket, &buffer0, sizeof(buffer0));
+if (bytes_received4 < 0) {
+        perror("Failed to receive data from client");
+        return;
+    }
+    printf("%ld",buffer0);
+    size_t q=buffer0;
+    buffer = (char*) malloc(q);
+    ssize_t bytes_received = read(client_socket, buffer, buffer0);
     if (bytes_received < 0) {
         perror("Failed to receive data from client");
         return;
