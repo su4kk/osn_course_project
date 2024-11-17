@@ -527,22 +527,7 @@ char *token = strtok(file_path_copy, " ");
         printf("%s\n",token);
         token = strtok(NULL, " ");
     }
-    // fflush(stdout);
-    // printf("%s %s ",ip,get_local_ip_address());
-    // fflush(stdout);
-    // if(strcmp(ip,get_local_ip_address())==0 )
-    // {
-    //     printf("same storage server");
-    // }
-// // int i=0;
-// while (token != NULL)
-// {
-//     printf("%s\n", token);
-//     // strcpy(token,args[i]);
-//     i+=1; // Print the token
-//     token = strtok(NULL, " "); // Get the next token
-// }
-// printf("%s %s",args[1],args[2]);
+
 }
 // Handle "COPY" command to copy a file or directory
 void handle_copy(int nm_sock, const char *source_path, const char *dest_path) {

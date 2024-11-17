@@ -223,147 +223,6 @@ void handle_command_info(ClientConnection *client_conn, char *arg1) {
     insert_log(CLIENT, client_conn->socket_fd, file_info->port_client, INFO, "File info sent", OK); // Log success
 
 }
-
-// void handle_command_copy(ClientConnection *client_conn, char *arg1, char *arg2) {
-//     printf("Processing COPY command from %s to %s\n", arg1, arg2);
-
-//     // Retrieve file information for source and destination
-//     FILEINFO *source_file_info = find_file_info(file_trie, arg1);
-//     printf("Source File found at this is again IP: %s, Port: %d , Path %s\n", source_file_info->ip, source_file_info->port_client,source_file_info->file_path);
-//     FILEINFO *dest_file_info = find_file_info(file_trie, arg2);
-
-//     // Check if source file exists
-//     if (source_file_info == NULL) {
-//         char *response = "Source File not found\n";
-//         send(client_conn->socket_fd, response, strlen(response), 0);
-//         return;
-//     }
-
-//     // Check if destination file exists
-//     if (dest_file_info == NULL) {
-//         char *response = "Dest File not found\n";
-//         send(client_conn->socket_fd, response, strlen(response), 0);
-//         return;
-//     }
-
-//     // Log file details
-//     printf("Source File found at IP: %s, Port: %d , Path %s\n", source_file_info->ip, source_file_info->port_client,source_file_info->file_path);
-//     printf("Destination File found at IP: %s, Port: %d\n", dest_file_info->ip, dest_file_info->port_client);
-
-//     // Create an array to hold the source and destination file information
-//     FILEINFO file_info_array[2];
-//     file_info_array[0] = *source_file_info; // Add source file info
-//     file_info_array[1] = *dest_file_info;   // Add destination file info
-
-//     // Send the file information array to the client
-//     size_t array_size = sizeof(file_info_array);
-//     if (send(client_conn->socket_fd, file_info_array, array_size, 0) == -1) {
-//         perror("Error sending file info array to client");
-//     }
-// }
-
-// void handle_command_copy(ClientConnection *client_conn, char *arg1, char *arg2) {
-//     printf("Processing COPY command from %s to %s\n", arg1, arg2);
-
-//     // Retrieve file information for source
-//     FILEINFO *source_file_info = find_file_info(file_trie, arg1);
-//     if (source_file_info == NULL) {
-//         char *response = "Source File not found\n";
-//         send(client_conn->socket_fd, response, strlen(response), 0);
-//         return;
-//     }
-//     printf("Source File found at IP: %s, Port: %d, Path: %s\n", 
-//            source_file_info->ip, source_file_info->port_client, source_file_info->file_path);
-//     int source_socket = socket(AF_INET, SOCK_STREAM, 0);
-//     struct sockaddr_in source_addr;
-//     source_addr.sin_family = AF_INET;
-//     source_addr.sin_port = htons(source_file_info->port_client);
-//     inet_pton(AF_INET, source_file_info->ip, &source_addr.sin_addr);
-
-//     if (connect(source_socket, (struct sockaddr *)&source_addr, sizeof(source_addr)) < 0) {
-//         perror("Error connecting to source server");
-//         return;
-//     }
-//     char request[BUFFER_SIZE];
-//     // Request the file from the source server
-//      snprintf(request, sizeof(request), "READ %s", source_file_info->file_path);
-//     send(source_socket, request, strlen(request), 0);
- 
-//     FILEINFO *dest_file_info = find_file_info(file_trie, arg2);
-//     if (dest_file_info == NULL) {
-//         char *response = "Dest File not found\n";
-//         send(client_conn->socket_fd, response, strlen(response), 0);
-     
-//         return;
-//     }
-//     printf("Destination File found at IP: %s, Port: %d\n", 
-//            dest_file_info->ip, dest_file_info->port_client);
-//                int dest_socket = socket(AF_INET, SOCK_STREAM, 0);
-//     struct sockaddr_in dest_addr;
-//     dest_addr.sin_family = AF_INET;
-//     dest_addr.sin_port = htons(dest_file_info->port_client);
-//     inet_pton(AF_INET, dest_file_info->ip, &dest_addr.sin_addr);
-
-//     if (connect(dest_socket, (struct sockaddr *)&dest_addr, sizeof(dest_addr)) < 0) {
-//         perror("Error connecting to destination server");
-//         close(source_socket);
-//         return;
-//     }
-
-
-//     char request2[BUFFER_SIZE];
-//     snprintf(request2, sizeof(request2), "COPY_FILE|%s", dest_file_info->file_path);
-//     send(dest_socket, request2, strlen(request2), 0);
-//     char buffer[BUFFER_SIZE];
-//     char full_data[BUFFER_SIZE * 10];  // Accumulate data from source
-//     int total_bytes_received = 0;
-//     ssize_t bytes_read;
-
-//     // Receive the data from the source server
-//     while ((bytes_read = recv(source_socket, buffer, sizeof(buffer), 0)) > 0) {
-//         // Accumulate data in full_data buffer
-//         if (total_bytes_received + bytes_read < sizeof(full_data)) {
-//             memcpy(full_data + total_bytes_received, buffer, bytes_read);
-//             total_bytes_received += bytes_read;
-//         } else {
-//             printf("Data buffer overflow. Exceeded allocated size.\n");
-//             break;
-//         }
-//     }
-
-//     if (bytes_read < 0) {
-//         perror("Error receiving data from source server");
-//     }
-// printf("%s",full_data);
-//     // Send accumulated data to destination server
-//     if (total_bytes_received > 0) {
-//         if (send(dest_socket, full_data, total_bytes_received, 0) == -1) {
-//             perror("Error sending data to destination server");
-//         } else {
-//             printf("Successfully sent %d bytes to destination server.\n", total_bytes_received);
-//         }
-//     }
-//     // send(ss_sock, data, strlen(data), 0);
-//     char response4[BUFFER_SIZE];
-//     int bytes_received = recv(dest_socket, response4, sizeof(response4), 0);
-//     if (bytes_received > 0) {
-//         response4[bytes_received] = '\0';
-//         printf("Response from storage server: %s\n", response4);
-//     }
-//     char *sync_flag = strstr(arg2, " --sync");
-//     if (sync_flag == NULL) {
-//         printf("Waiting for synchronous write confirmation\n");
-//         char sync_response[BUFFER_SIZE];
-//         int bytes_received = recv(dest_socket, sync_response, sizeof(sync_response), 0);
-//         if (bytes_received > 0) {
-//             sync_response[bytes_received] = '\0';
-//             printf("Synchronous write response: %s\n", sync_response);
-//         }
-//     }
-//     close(source_socket);
-//     close (dest_socket);
-
-// }
 void handle_command_copy(ClientConnection *client_conn, char *arg1, char *arg2) {
     printf("Processing COPY command from %s to %s\n", arg1, arg2);
     char cwd[BUFFER_SIZE];
@@ -396,106 +255,95 @@ void handle_command_copy(ClientConnection *client_conn, char *arg1, char *arg2) 
         // send(client_conn->socket_fd, response, strlen(response), 0);
         return;
     }
-int is_source_dir=0;
-int is_dest_dir=0;
-if (S_ISDIR(source_stat.st_mode)) {
-    printf("The source path %s is a directory\n", src_path);
-    is_source_dir=1;
-} else {
-    printf("The source path %s is not a directory\n", src_path);
-}
-    // return;
-if (S_ISDIR(dest_stat.st_mode)) {
-    printf("The dest path %s is a directory\n", dest_path);
-    is_dest_dir=1;
-} else {
-    printf("The dest path %s is not a directory\n", src_path);
-}
-
-// if(is_source_dir && is_dest_dir)
-// {
-//     printf("is it going in copy dir");
-//     char* req = 
-// // copy_directory(src_path,dest_path,client_conn);
-// }
-// else if (!is_source_dir && !is_dest_dir)
-// {
+    int is_source_dir=0;
+    int is_dest_dir=0;
+    if (S_ISDIR(source_stat.st_mode)) {
+        printf("The source path %s is a directory\n", src_path);
+        is_source_dir=1;
+    } else {
+        printf("The source path %s is not a directory\n", src_path);
+    }
+        // return;
+    if (S_ISDIR(dest_stat.st_mode)) {
+        printf("The dest path %s is a directory\n", dest_path);
+        is_dest_dir=1;
+    } else {
+        printf("The dest path %s is not a directory\n", src_path);
+    }
     // Retrieve file information for source
-if (is_dest_dir && is_source_dir )
-    {    FILEINFO *copied_file_info;
-          FILEINFO *source_file_info = find_file_info(file_trie, arg1);
-          if (source_file_info != NULL) {
-    // Allocate memory for a new FILEINFO structure
-copied_file_info = malloc(sizeof(FILEINFO));
-    if (copied_file_info == NULL) {
-        perror("Failed to allocate memory for FILEINFO copy");
-        exit(EXIT_FAILURE);
-    }
+    if (is_dest_dir && is_source_dir ){    
+        FILEINFO *copied_file_info;
+        FILEINFO *source_file_info = find_file_info(file_trie, arg1);
+        if (source_file_info != NULL) {
+        // Allocate memory for a new FILEINFO structure
+        copied_file_info = malloc(sizeof(FILEINFO));
+        if (copied_file_info == NULL) {
+            perror("Failed to allocate memory for FILEINFO copy");
+            exit(EXIT_FAILURE);
+        }
 
-    // Copy the contents of source_file_info into copied_file_info
-    memcpy(copied_file_info, source_file_info, sizeof(FILEINFO));
-          }
-    if (source_file_info == NULL) {
-        char *response = "Source File not found\n";
-        send(client_conn->socket_fd, response, strlen(response), 0);
-        return;
-    }
-   
-   
-    int source_socket = socket(AF_INET, SOCK_STREAM, 0);
-    struct sockaddr_in source_addr;
-    source_addr.sin_family = AF_INET;
-    source_addr.sin_port = htons(source_file_info->port_client);
-    inet_pton(AF_INET, source_file_info->ip, &source_addr.sin_addr);
-
-    if (connect(source_socket, (struct sockaddr *)&source_addr, sizeof(source_addr)) < 0) {
-        perror("Error connecting to source server");
-        return;
-    }
-   
+        // Copy the contents of source_file_info into copied_file_info
+        memcpy(copied_file_info, source_file_info, sizeof(FILEINFO));  
+        }
+        if (source_file_info == NULL) {
+            char *response = "Source File not found\n";
+            send(client_conn->socket_fd, response, strlen(response), 0);
+            return;
+        }
     
-    printf("%s\n",arg2);
-    FILEINFO *dest_file_info = find_file_info(file_trie, arg2);
-    if (dest_file_info == NULL) {
-        char *response = "Dest File not found\n";
-        send(client_conn->socket_fd, response, strlen(response), 0);
-     
-        return;
-    }
-    printf("Destination File found at IP: %s, Port: %d\n", 
-           dest_file_info->ip, dest_file_info->port_client);
-     printf("Source File found at IP: %s, Port: %d, Path: %s\n", 
-           copied_file_info->ip, copied_file_info->port_client, copied_file_info->file_path); 
-           int flag=0;
-        if(copied_file_info->port_client==dest_file_info->port_client && strcmp(copied_file_info->ip,dest_file_info->ip)==0)
-        {
+    
+        int source_socket = socket(AF_INET, SOCK_STREAM, 0);
+        struct sockaddr_in source_addr;
+        source_addr.sin_family = AF_INET;
+        source_addr.sin_port = htons(source_file_info->port_client);
+        inet_pton(AF_INET, source_file_info->ip, &source_addr.sin_addr);
+
+        if (connect(source_socket, (struct sockaddr *)&source_addr, sizeof(source_addr)) < 0) {
+            perror("Error connecting to source server");
+            return;
+        }
+    
+        
+        printf("%s\n",arg2);
+        FILEINFO *dest_file_info = find_file_info(file_trie, arg2);
+        if (dest_file_info == NULL) {
+            char *response = "Dest File not found\n";
+            send(client_conn->socket_fd, response, strlen(response), 0);
+        
+            return;
+        }
+        printf("Destination File found at IP: %s, Port: %d\n", 
+        dest_file_info->ip, dest_file_info->port_client);
+        printf("Source File found at IP: %s, Port: %d, Path: %s\n", 
+        copied_file_info->ip, copied_file_info->port_client, copied_file_info->file_path); 
+        int flag=0;
+        if(copied_file_info->port_client==dest_file_info->port_client && strcmp(copied_file_info->ip,dest_file_info->ip)==0){
             flag=1;
         }      
-            char request[BUFFER_SIZE];
-    memset(request,0,sizeof(request));
-    snprintf(request, sizeof(request), "COPY_FOLDER %s %s %d %s %d", copied_file_info->file_path,dest_file_info->ip,dest_file_info->port_client ,dest_file_info->file_path,flag); 
-    printf("%s\n",request);
+        char request[BUFFER_SIZE];
+        memset(request,0,sizeof(request));
+        snprintf(request, sizeof(request), "COPY_FOLDER %s %s %d %s %d", copied_file_info->file_path,dest_file_info->ip,dest_file_info->port_client ,dest_file_info->file_path,flag); 
+        printf("%s\n",request);
 
-    send(source_socket, request, strlen(request), 0);
-    sleep(0.5);
-    char msg[1024];
-    int z=recv(source_socket,msg,strlen(msg)-1,0);
-    msg[z]='\0';
-    printf("%s\n",msg);
-    send(client_conn->socket_fd, msg, sizeof(msg), 0);
-    // printf("Sending Destination File found at IP: %s, Port: %d\n", 
-    //        dest_file_info->ip, dest_file_info->port_client);
-    // sleep(0.5);
-    // send(source_socket,dest_file_info,sizeof(FILEINFO),0);
-    close (source_socket);
-    return;
+        send(source_socket, request, strlen(request), 0);
+        sleep(0.5);
+        char msg[1024];
+        int z=recv(source_socket,msg,strlen(msg)-1,0);
+        msg[z]='\0';
+        printf("%s\n",msg);
+        send(client_conn->socket_fd, msg, sizeof(msg), 0);
+        // printf("Sending Destination File found at IP: %s, Port: %d\n", 
+        //        dest_file_info->ip, dest_file_info->port_client);
+        // sleep(0.5);
+        // send(source_socket,dest_file_info,sizeof(FILEINFO),0);
+        close (source_socket);
+        return;
     }
-if(is_source_dir && !is_dest_dir)
-{
-     char *response = "SOURCE IS A DIRECTORY AND DEST IS A FILE\n";
+    if(is_source_dir && !is_dest_dir){
+        char *response = "SOURCE IS A DIRECTORY AND DEST IS A FILE\n";
         send(client_conn->socket_fd, response, strlen(response), 0);
         return;
-}
+    }
 
 // if(!is_source_dir && is_dest_dir)
 // {
@@ -573,7 +421,7 @@ if(is_source_dir && !is_dest_dir)
     if (bytes_read < 0) {
         perror("Error receiving data from source server");
     }
-printf("%s",full_data);
+    printf("%s",full_data);
     // Send accumulated data to destination server
     if (total_bytes_received > 0) {
         if (send(dest_socket, full_data, total_bytes_received, 0) == -1) {
