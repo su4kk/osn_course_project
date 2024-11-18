@@ -872,24 +872,99 @@ void handle_command_stream(ClientConnection *client_conn, char *arg1) {
 
 }
 
+int check_active_server(const char *ip, int port) {
+    for (int i = 0; i < server_count; i++) {
+        if (strcmp(storage_servers[i].ip, ip) == 0 && storage_servers[i].port_client == port) {
+            return storage_servers[i].is_active;
+        }
+    }
+    return 0;
+}
+char* getaccesspath(char* ip , int port)
+{   
+    for(int i=0;i<server_count;i++)
+    {
+        if(storage_servers[i].port_client==port && strcmp(storage_servers[i].ip,ip)==0)
+        {
+            //  char *src_folder = strtok(storage_servers[i].accessible_paths, ",");
+              char* src_folder = strtok(storage_servers[i].accessible_paths, ",");
+            if (src_folder) {
+                // Allocate memory for the path and return it
+                char* result = malloc(strlen(src_folder) + 1);
+                if (result) {
+                    strcpy(result, src_folder);
+                    return result;
+                }
+            }
+        }
+    }
+    return NULL;
+}
+
 void handle_command_read(ClientConnection *client_conn, char *arg1) {
     printf("Processing READ command for file: %s\n", arg1);
     FILEINFO *file_info = find_file_info(file_trie, arg1);
+    FILEINFO response_info = {0};
     FILEINFO empty_file_info;
     if (file_info == NULL) {
         char *response = "File not found\n";
         memset(&empty_file_info, 0, sizeof(FILEINFO));
         send(client_conn->socket_fd, &empty_file_info, sizeof(FILEINFO), 0);
         insert_log(CLIENT, client_conn->socket_fd, NS_PORT, READ, "File not found", FILE_NOT_FOUND); // Log failed command
-
         return;
     }
-
-    printf("File found at IP: %s, Port: %d\n", file_info->ip, file_info->port_client);
-    send(client_conn->socket_fd, file_info, sizeof(FILEINFO), 0);
+    strcpy(response_info.file_path, file_info->file_path);
+    strcpy(response_info.ip, file_info->ip);
+    response_info.port_client = file_info->port_client;
+int active_status=1;
+          for (int i = 0; i < server_count; i++) { 
+    if (strcmp(storage_servers[i].ip, file_info->ip) == 0 &&
+        storage_servers[i].port_client == file_info->port_client) 
+        {
+    
+            if(storage_servers[i].is_active == 0)
+            { printf("SERVER NOT ACTIVE SEARCHING FOR BACKUP_SERVERS");
+                active_status = 0;
+                  if (check_active_server(storage_servers[i].backup_ip1, storage_servers[i].backup_port1)) {
+                    strcpy(response_info.ip, storage_servers[i].backup_ip1);
+                    response_info.port_client = storage_servers[i].backup_port1;
+                    char* a=getaccesspath(response_info.ip,response_info.port_client);
+                    char command[2000];
+                    snprintf(command,sizeof(command),"%s/%s",a,arg1);
+                    strcpy(response_info.file_path,command);
+                    active_status=1;
+                    break;
+                }
+                else if (check_active_server(storage_servers[i].backup_ip2, storage_servers[i].backup_port2)) {
+                    strcpy(response_info.ip, storage_servers[i].backup_ip2);
+                    response_info.port_client = storage_servers[i].backup_port2;
+                    char* a=getaccesspath(response_info.ip,response_info.port_client);
+                    char command[2000];
+                    snprintf(command,sizeof(command),"%s/%s",a,arg1);
+                    strcpy(response_info.file_path,command);
+                    active_status=1;
+                    break;
+                }
+            }
+            break;
+        }
+ 
+          }
+    if(active_status)
+    {
+    printf("File found at IP: %s, Port: %d\n", response_info.ip,response_info.port_client);
+    send(client_conn->socket_fd, &response_info, sizeof(FILEINFO), 0);
         insert_log(CLIENT, client_conn->socket_fd, NS_PORT, READ, "Read request processed", OK); // Log failed command
-   
+    }
+    else{
+        char *response = "File not found\n";
+        memset(&empty_file_info, 0, sizeof(FILEINFO));
+        send(client_conn->socket_fd, &empty_file_info, sizeof(FILEINFO), 0);
+        insert_log(CLIENT, client_conn->socket_fd, NS_PORT, READ, "File not found", FILE_NOT_FOUND); // Log failed command
+        return;
+    }
 }
+
 
 // Function to process commands from the client
 void process_client_command(ClientConnection *client_conn, char *command) {
@@ -981,6 +1056,8 @@ void *handle_storage_server(void *socket_desc) {
                 printf("Maximum storage servers reached.\n");
         }
         }
+         if(mode ==1)
+        {
                 if(server_count==3)
         {
             printf("Triggering backup for 1 and 2 also \n");
@@ -1123,7 +1200,7 @@ void *handle_storage_server(void *socket_desc) {
     }
             // strcp
         }
-
+        }
         char initial_message[BUFFER_SIZE] = "STORAGE_SERVER";
         printf("Sending initial message to storage server%ld\n",strlen(initial_message));
         send(sock, initial_message, strlen(initial_message), 0);
@@ -1142,6 +1219,19 @@ void *handle_storage_server(void *socket_desc) {
             }
             heartbeat[bytes_received] = '\0';
             printf("Heartbeat received: %s\n", heartbeat);
+        }
+              
+        for (int i = 0; i < server_count; i++) {
+printf("%s %d %d %d\n",storage_servers[i].ip,storage_servers[i].port_nm,storage_servers[i].port_client,storage_servers[i].ss_port);
+    if (strcmp(storage_servers[i].ip, ss_info.ip) == 0 &&
+        storage_servers[i].port_nm == ss_info.port_nm &&
+        storage_servers[i].port_client == ss_info.port_client &&
+        storage_servers[i].ss_port == ss_info.ss_port) 
+    {
+        storage_servers[i].is_active = 0;  // Mark server as inactive
+        printf("Marked storage server %s:%d as inactive.\n", storage_servers[i].ip, storage_servers[i].port_client);
+        break;
+    }
         }
         ss_info.is_active=0;
         for (int i = 0; i < write_client_count; i++) {
