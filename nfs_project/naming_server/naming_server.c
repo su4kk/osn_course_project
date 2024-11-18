@@ -407,17 +407,17 @@ void handle_command_copy(ClientConnection *client_conn, char *arg1, char *arg2) 
     int is_source_dir=0;
     int is_dest_dir=0;
     if (S_ISDIR(source_stat.st_mode)) {
-        // printf("The source path %s is a directory\n", src_path);
+        printf("The source path %s is a directory\n", src_path);
         is_source_dir=1;
     } else {
-        // printf("The source path %s is not a directory\n", src_path);
+        printf("The source path %s is not a directory\n", src_path);
     }
         // return;
     if (S_ISDIR(dest_stat.st_mode)) {
-        // printf("The dest path %s is a directory\n", dest_path);
+        printf("The dest path %s is a directory\n", dest_path);
         is_dest_dir=1;
     } else {
-        // printf("The dest path %s is not a directory\n", src_path);
+        printf("The dest path %s is not a directory\n", src_path);
     }
     // Retrieve file information for source
     if (is_dest_dir && is_source_dir ){    
@@ -453,7 +453,7 @@ void handle_command_copy(ClientConnection *client_conn, char *arg1, char *arg2) 
         }
     
         
-        // printf("%s\n",arg2);
+        printf("%s\n",arg2);
         FILEINFO *dest_file_info = find_file_info(file_trie, arg2);
         if (dest_file_info == NULL) {
             char *response = "Dest File not found\n";
@@ -472,7 +472,10 @@ void handle_command_copy(ClientConnection *client_conn, char *arg1, char *arg2) 
         char request[BUFFER_SIZE];
         memset(request,0,sizeof(request));
         snprintf(request, sizeof(request), "COPY_FOLDER %s %s %d %s %d", copied_file_info->file_path,dest_file_info->ip,dest_file_info->port_client ,dest_file_info->file_path,flag); 
-        // printf("%s\n",request);
+        printf("%s\n",request);
+        
+        copy_directory_trie(file_trie, arg1, arg2);
+
 
         send(source_socket, request, strlen(request), 0);
         sleep(0.5);
@@ -485,6 +488,8 @@ void handle_command_copy(ClientConnection *client_conn, char *arg1, char *arg2) 
         //        dest_file_info->ip, dest_file_info->port_client);
         // sleep(0.5);
         // send(source_socket,dest_file_info,sizeof(FILEINFO),0);
+
+        
         close (source_socket);
         return;
     }

@@ -366,7 +366,7 @@ void split_path(const char *path, char *parent, char *last) {
         strcpy(last, last_slash + 1); // Copy the last folder name
     }
 }
-void copy_from_folder(const char* file_path, int client_socket ) {
+int copy_from_folder(const char* file_path, int client_socket ) {
     // printf("Entering function with path: %s\n", file_path);
     //char* token = strtok(file_path, " ");
     //char* args[10];
@@ -382,7 +382,7 @@ void copy_from_folder(const char* file_path, int client_socket ) {
     flag2=1;
 } 
 
-    // printf("here is the result : %s %s %d %s %d %s %s\n",path,ip,port,dest_path,flag,parent,last);
+    printf("here is the result : %s %s %d %s %d %s %s\n",path,ip,port,dest_path,flag,parent,last);
 
     char command [BUFFER_SIZE];
     if(flag)
@@ -391,9 +391,9 @@ void copy_from_folder(const char* file_path, int client_socket ) {
         int result = system(command);
         if (result != 0) {
             perror("Failed to create directory");
-            return;
+            return FAIL;
         }
-        return;
+        return SUCCESS;
     }
     else{
 
@@ -404,7 +404,7 @@ void copy_from_folder(const char* file_path, int client_socket ) {
     // Save the current working directory
     if (getcwd(original_dir, sizeof(original_dir)) == NULL) {
         perror("Failed to get current directory");
-        return;
+        return FAIL;
     }
          if(flag2==1)
    {
@@ -413,7 +413,7 @@ void copy_from_folder(const char* file_path, int client_socket ) {
 else{  
     if (chdir(parent) != 0) {
             perror("Failed to change directory");
-            return;
+            return FAIL;
         }
     snprintf(command2, sizeof(command2), "zip -r %s.zip %s" ,last, last);
      
@@ -422,7 +422,7 @@ else{
     int result = system(command2);
     if (result != 0) {
         perror("Failed to zip folder");
-        return;
+        return FAIL;
     }
     if (chdir(original_dir) != 0) {
         perror("Failed to return to the original directory");
@@ -433,11 +433,11 @@ else{
    
     char file_to_send[BUFFER_SIZE];
     snprintf(file_to_send,sizeof(file_to_send),"%s.zip",path);
-    //  printf("%s\n",file_to_send); 
+     printf("%s\n",file_to_send); 
     int fd = open(file_to_send, O_RDONLY);
     if (fd < 0) {
         perror("Failed to open file");
-        return ;
+        return FAIL;
     }
 
     // Get the size of the file
@@ -445,18 +445,18 @@ else{
     if (fstat(fd, &file_stat) < 0) {
         perror("Failed to get file stats");
         close(fd);
-        return ;
+        return FAIL;
     }
 
     size_t file_size = file_stat.st_size;
-    // printf("Zip file size: %zu bytes\n", file_size);
+    printf("Zip file size: %zu bytes\n", file_size);
 
     // Allocate memory for the file contents
     char *file_contents = (char *)malloc(file_size);
     if (!file_contents) {
         perror("Memory allocation failed");
         close(fd);
-        return ;
+        return FAIL;
     }
 
     // Read the file into the array
@@ -465,10 +465,10 @@ else{
         perror("Failed to read file");
         free(file_contents);
         close(fd);
-        return ;
+        return FAIL;
     }
 
-    // printf("Read %zd bytes from the zip file.\n", bytes_read);
+    printf("Read %zd bytes from the zip file.\n", bytes_read);
     close(fd);
     
     int dest_socket = socket(AF_INET, SOCK_STREAM, 0);
@@ -478,7 +478,7 @@ else{
     inet_pton(AF_INET,ip, &source_addr.sin_addr);
     if (connect(dest_socket, (struct sockaddr *)&source_addr, sizeof(source_addr)) < 0) {
         perror("Error connecting to source server");
-        return;
+        return FAIL;
     }
 char file_to_send2[BUFFER_SIZE];
     snprintf(file_to_send2,sizeof(file_to_send2),"%s/%s.zip",dest_path,fileName);
@@ -491,7 +491,7 @@ if (bytes_sent2 < 0) {
     perror("Failed to send file content");
     free(file_contents);
     close(dest_socket);
-    return ;
+    return FAIL;
 }
 sleep(0.5);
 // Send the file content in binary
@@ -500,7 +500,7 @@ if (bytes_sent < 0) {
     perror("Failed to send file content");
     free(file_contents);
     close(dest_socket);
-    return ;
+    return FAIL;
 }
 
 printf("Sent %zd bytes of file content.\n", bytes_sent);
@@ -512,8 +512,8 @@ snprintf(star, sizeof(star), "rm -rf %s", file_to_send);
 int z=system(star);
 close(dest_socket);
     }
-//     // return;
-// printf("file successfully copied");
+    // return;
+printf("file successfully copied");
       char response[1024];
   strcpy(response,"completed copying");
   printf("%s",response);
@@ -529,6 +529,7 @@ char *token = strtok(file_path_copy, " ");
     }
 
 }
+
 // Handle "COPY" command to copy a file or directory
 void handle_copy(int nm_sock, const char *source_path, const char *dest_path) {
     FILE *src = fopen(source_path, "rb");
@@ -679,10 +680,46 @@ void* handle_client_request(void* socket_ptr) {
             close(nm_sock);
         }
     } 
-    else if(strncmp(buffer,"COPY_FOLDER",11)==0)
-    {
-        // printf("coming here");
-        copy_from_folder(buffer+12,client_socket);
+    else if(strncmp(buffer,"COPY_FOLDER",11)==0){
+        printf("coming here");
+        int ecode = copy_from_folder(buffer+12,client_socket);
+        if(ecode==0){
+            // Notify Naming Server that the copy operation is completed
+            int nm_sock;
+            struct sockaddr_in serv_addr;
+
+            if ((nm_sock = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
+                perror("Socket creation error");
+                close(client_socket);
+                return NULL;
+            }
+
+            serv_addr.sin_family = AF_INET;
+            serv_addr.sin_port = htons(global_nm_port);
+
+            if (inet_pton(AF_INET, global_nm_ip, &serv_addr.sin_addr) <= 0) {
+                perror("Invalid address/ Address not supported");
+                close(nm_sock);
+                close(client_socket);
+                return NULL;
+            }
+
+            if (connect(nm_sock, (struct sockaddr *)&serv_addr, sizeof(serv_addr)) < 0) {
+                perror("Connection to Naming Server failed");
+                close(nm_sock);
+                close(client_socket);
+                return NULL;
+            }
+
+            const char *copy_complete_message = "COPY_COMPLETED";
+            send(nm_sock, copy_complete_message, strlen(copy_complete_message), 0);
+            close(nm_sock);
+        }
+        else{
+            printf("file not copied");
+        }
+            
+            
     }
     else {
         // Send an error response for an unrecognized command

@@ -8,6 +8,9 @@
 #define MAX_CHILDREN 256
 #define CACHE_SIZE 8
 
+
+
+
 typedef struct TrieNode {
     struct TrieNode *children[MAX_CHILDREN];
     FILEINFO *file_info;
@@ -258,3 +261,85 @@ void list_files(Trie* trie, const char *dir_path, int client_socket) {
     traverse_trie(node, path, depth, client_socket);
 }
 
+
+
+
+// Function to deep copy a TrieNode
+TrieNode *copy_trie_node(const TrieNode *node) {
+    if (node == NULL) {
+        return NULL;
+    }
+
+    TrieNode *new_node = create_trie_node();
+    if (new_node == NULL) {
+        return NULL;
+    }
+
+    if (node->file_info != NULL) {
+        new_node->file_info = (FILEINFO *)malloc(sizeof(FILEINFO));
+        if (new_node->file_info == NULL) {
+            free(new_node);
+            return NULL;
+        }
+        memcpy(new_node->file_info, node->file_info, sizeof(FILEINFO));
+    }
+
+    for (int i = 0; i < MAX_CHILDREN; i++) {
+        new_node->children[i] = copy_trie_node(node->children[i]);
+    }
+
+    return new_node;
+}
+
+// Function to find the TrieNode corresponding to a given path
+TrieNode *find_trie_node(Trie *trie, const char *path) {
+    TrieNode *node = trie->root;
+    for (int i = 0; path[i] != '\0'; i++) {
+        int index = (unsigned char)path[i];
+        if (!node->children[index]) {
+            return NULL; // Path not found
+        }
+        node = node->children[index];
+    }
+    return node;
+}
+
+// Function to insert a TrieNode at a specified path
+void insert_trie_node(Trie *trie, const char *path, TrieNode *new_node) {
+    TrieNode *node = trie->root;
+    for (int i = 0; path[i] != '\0'; i++) {
+        int index = (unsigned char)path[i];
+        if (!node->children[index]) {
+            node->children[index] = create_trie_node();
+        }
+        node = node->children[index];
+    }
+    // Free the existing subtree if any
+    if (node->file_info) {
+        free(node->file_info);
+    }
+    for (int i = 0; i < MAX_CHILDREN; i++) {
+        if (node->children[i]) {
+            free(node->children[i]);
+        }
+    }
+    // Copy the new subtree
+    *node = *new_node;
+}
+
+// Function to deep copy the trie of directory arg1 to that of directory arg2
+void copy_directory_trie(Trie *trie, const char *arg1, const char *arg2) {
+    TrieNode *source_node = find_trie_node(trie, arg1);
+    if (source_node == NULL) {
+        printf("Source directory not found\n");
+        return;
+    }
+
+    TrieNode *copied_node = copy_trie_node(source_node);
+    if (copied_node == NULL) {
+        printf("Failed to copy source directory\n");
+        return;
+    }
+
+    insert_trie_node(trie, arg2, copied_node);
+}

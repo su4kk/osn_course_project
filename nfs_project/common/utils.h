@@ -9,6 +9,8 @@
 #define BUFFER_SIZE 4096  // Define buffer size for data exchange
 #define MAX_FILES 64     // Define a maximum number of files 
 
+#define FAIL 1
+#define SUCCESS 0
 
 // Data structure for client connection
 typedef struct {
