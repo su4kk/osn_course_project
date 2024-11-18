@@ -72,6 +72,14 @@ typedef struct {
     int active;
 } ClientInfo;
 
+int check_active_server(const char *ip, int port) {
+    for (int i = 0; i < server_count; i++) {
+        if (strcmp(storage_servers[i].ip, ip) == 0 && storage_servers[i].port_client == port) {
+            return storage_servers[i].is_active;
+        }
+    }
+    return 0;
+}
 static ClientInfo write_clients[MAX_CONNECTIONS];
 static int write_client_count = 0;
 void handle_command_create(ClientConnection *client_conn, char *command, char *arg1, char *arg2) {
@@ -85,6 +93,7 @@ void handle_command_create(ClientConnection *client_conn, char *command, char *a
         return;
     }
     printf("Directory found at IP: %s, Port: %d\n", dir_info->ip, dir_info->port_client);
+    int main_active=check_active_server(dir_info->ip,dir_info->port_client);
 
     int nm_port = -1;
     int backup1_nm_port=-1;
@@ -108,7 +117,12 @@ void handle_command_create(ClientConnection *client_conn, char *command, char *a
 
         return;
     }
-
+ if(main_active == 0)
+{
+    char *a = "SERVER NOT ACTIVE";
+    send(client_conn->socket_fd, a, strlen(a), 0);
+    return;
+}
     int storage_sock;
     struct sockaddr_in storage_addr;
     if ((storage_sock = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
@@ -212,7 +226,7 @@ if(backup1_nm_port!=0 && backup1_nm_port!= -1 &&  backupip1[0]!= '\0' )
     if (bytes_received < 0) {
         perror("Failed to receive response from storage server");
         insert_log(CLIENT, client_conn->socket_fd, backup1_nm_port, CREATE, "Failed to receive response", 500); // Log failed command
-        close(storage_sock);
+        close(backup_storage_sock1);
         return;
     }
 
@@ -315,6 +329,11 @@ void handle_command_write(ClientConnection *client_conn, char *command, char *ar
     }
     // Check if the command has --sync at the end
     printf("File found at IP: %s, Port: %d\n", file_info->ip, file_info->port_client);
+      int check_active=check_active_server(file_info->ip,file_info->port_client);
+    if(check_active==0)
+    {
+
+    }
     send(client_conn->socket_fd, file_info, sizeof(FILEINFO), 0);
     insert_log(CLIENT, client_conn->socket_fd, file_info->port_client, WRITE, "Write request processed", OK); // Log success
 
@@ -367,6 +386,13 @@ void handle_command_info(ClientConnection *client_conn, char *arg1) {
 
         return;
     }
+     int check_active=check_active_server(file_info->ip,file_info->port_client);
+    if(check_active==0)
+    {
+         char *a = "SERVER NOT ACTIVE";
+    send(client_conn->socket_fd, a, strlen(a), 0);
+    return;
+    }
     printf("File found at IP: %s, Port: %d\n", file_info->ip, file_info->port_client);
     send(client_conn->socket_fd, file_info, sizeof(FILEINFO), 0);
     insert_log(CLIENT, client_conn->socket_fd, file_info->port_client, INFO, "File info sent", OK); // Log success
@@ -407,17 +433,17 @@ void handle_command_copy(ClientConnection *client_conn, char *arg1, char *arg2) 
     int is_source_dir=0;
     int is_dest_dir=0;
     if (S_ISDIR(source_stat.st_mode)) {
-        printf("The source path %s is a directory\n", src_path);
+        // printf("The source path %s is a directory\n", src_path);
         is_source_dir=1;
     } else {
-        printf("The source path %s is not a directory\n", src_path);
+        // printf("The source path %s is not a directory\n", src_path);
     }
         // return;
     if (S_ISDIR(dest_stat.st_mode)) {
-        printf("The dest path %s is a directory\n", dest_path);
+        // printf("The dest path %s is a directory\n", dest_path);
         is_dest_dir=1;
     } else {
-        printf("The dest path %s is not a directory\n", src_path);
+        // printf("The dest path %s is not a directory\n", src_path);
     }
     // Retrieve file information for source
     if (is_dest_dir && is_source_dir ){    
@@ -440,7 +466,13 @@ void handle_command_copy(ClientConnection *client_conn, char *arg1, char *arg2) 
             return;
         }
     
-    
+    int check_active2=check_active_server(source_file_info->ip,source_file_info->port_client);
+    if(check_active2==0)
+    {
+         char *a = "SERVER NOT ACTIVE";
+    send(client_conn->socket_fd, a, strlen(a), 0);
+    return;
+    }
         int source_socket = socket(AF_INET, SOCK_STREAM, 0);
         struct sockaddr_in source_addr;
         source_addr.sin_family = AF_INET;
@@ -453,7 +485,7 @@ void handle_command_copy(ClientConnection *client_conn, char *arg1, char *arg2) 
         }
     
         
-        printf("%s\n",arg2);
+        // printf("%s\n",arg2);
         FILEINFO *dest_file_info = find_file_info(file_trie, arg2);
         if (dest_file_info == NULL) {
             char *response = "Dest File not found\n";
@@ -463,6 +495,13 @@ void handle_command_copy(ClientConnection *client_conn, char *arg1, char *arg2) 
         }
         printf("Destination File found at IP: %s, Port: %d\n", 
         dest_file_info->ip, dest_file_info->port_client);
+        int check_active=check_active_server(dest_file_info->ip,dest_file_info->port_client);
+    if(check_active==0)
+    {
+         char *a = "SERVER NOT ACTIVE";
+    send(client_conn->socket_fd, a, strlen(a), 0);
+    return;
+    }
         printf("Source File found at IP: %s, Port: %d, Path: %s\n", 
         copied_file_info->ip, copied_file_info->port_client, copied_file_info->file_path); 
         int flag=0;
@@ -472,7 +511,7 @@ void handle_command_copy(ClientConnection *client_conn, char *arg1, char *arg2) 
         char request[BUFFER_SIZE];
         memset(request,0,sizeof(request));
         snprintf(request, sizeof(request), "COPY_FOLDER %s %s %d %s %d", copied_file_info->file_path,dest_file_info->ip,dest_file_info->port_client ,dest_file_info->file_path,flag); 
-        printf("%s\n",request);
+        // printf("%s\n",request);
         
         copy_directory_trie(file_trie, arg1, arg2);
 
@@ -513,6 +552,13 @@ void handle_command_copy(ClientConnection *client_conn, char *arg1, char *arg2) 
     }
     printf("Source File found at IP: %s, Port: %d, Path: %s\n", 
            source_file_info->ip, source_file_info->port_client, source_file_info->file_path);
+            int check_active=check_active_server(source_file_info->ip,source_file_info->port_client);
+    if(check_active==0)
+    {
+         char *a = "SOURCE SERVER NOT ACTIVE";
+    send(client_conn->socket_fd, a, strlen(a), 0);
+    return;
+    }
     // char request[BUFFER_SIZE];
     // snprintf(request, sizeof(request), "COPY_FOLDER %s", source_file_info->file_path);
     int source_socket = socket(AF_INET, SOCK_STREAM, 0);
@@ -539,6 +585,13 @@ void handle_command_copy(ClientConnection *client_conn, char *arg1, char *arg2) 
     }
     printf("Destination File found at IP: %s, Port: %d\n", 
            dest_file_info->ip, dest_file_info->port_client);
+             int check_active2=check_active_server(dest_file_info->ip,dest_file_info->port_client);
+    if(check_active2==0)
+    {
+         char *a = "DESTINATION SERVER NOT ACTIVE";
+    send(client_conn->socket_fd, a, strlen(a), 0);
+    return;
+    }
                int dest_socket = socket(AF_INET, SOCK_STREAM, 0);
     struct sockaddr_in dest_addr;
     dest_addr.sin_family = AF_INET;
@@ -684,6 +737,13 @@ void handle_command_delete(ClientConnection *client_conn, char *command, char *a
             return;
         }
         printf("File found at IP: %s, Port: %d\n", file_info->ip, file_info->port_client);
+           int check_active=check_active_server(file_info->ip,file_info->port_client);
+    if(check_active==0)
+    {
+         char *a = "SERVER NOT ACTIVE";
+    send(client_conn->socket_fd, a, strlen(a), 0);
+    return;
+    }
 
         // Connect to the storage server with the obtained IP and Port
         int nm_port = -1;
@@ -872,19 +932,22 @@ void handle_command_stream(ClientConnection *client_conn, char *arg1) {
     }
 
     printf("File found at IP: %s, Port: %d\n", file_info->ip, file_info->port_client);
+       int check_active=check_active_server(file_info->ip,file_info->port_client);
+    if(check_active==0)
+    {
+         memset(&empty_file_info, 0, sizeof(FILEINFO));
+        // printf("%doporordef\n", empty_file_info.port_client);
+        empty_file_info.port_client = 0;
+        strcpy(empty_file_info.file_path, "SERVER NOT ACTIVE");
+        send(client_conn->socket_fd, &empty_file_info, sizeof(FILEINFO), 0);
+    return;
+    }
     send(client_conn->socket_fd, file_info, sizeof(FILEINFO), 0);
     insert_log(CLIENT, client_conn->socket_fd, file_info->port_client, STREAM, "Stream request processed", OK); // Log success
 
 }
 
-int check_active_server(const char *ip, int port) {
-    for (int i = 0; i < server_count; i++) {
-        if (strcmp(storage_servers[i].ip, ip) == 0 && storage_servers[i].port_client == port) {
-            return storage_servers[i].is_active;
-        }
-    }
-    return 0;
-}
+
 char* getaccesspath(char* ip , int port)
 {   
     for(int i=0;i<server_count;i++)
