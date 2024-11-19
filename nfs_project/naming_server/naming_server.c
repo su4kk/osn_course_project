@@ -1194,7 +1194,10 @@ void *handle_storage_server(void *socket_desc) {
         read(sock, &ss_info, sizeof(ss_info));
         int mode = 1;
         // Store storage server info
+        
         for (int i = 0; i < server_count; i++) {
+            printf("Checking storage server: IP: %s, NM Port: %d, Client Port: %d, SS Port: %d, Active: %d\n", storage_servers[i].ip, storage_servers[i].port_nm, storage_servers[i].port_client, storage_servers[i].ss_port, storage_servers[i].is_active); // debug line
+            printf("Incoming storage server: IP: %s, NM Port: %d, Client Port: %d, SS Port: %d\n", ss_info.ip, ss_info.port_nm, ss_info.port_client, ss_info.ss_port); // debug line
             if (storage_servers[i].is_active == 0 &&
                 strcmp(storage_servers[i].ip, ss_info.ip) == 0 &&
                 storage_servers[i].port_nm == ss_info.port_nm &&
@@ -1202,8 +1205,8 @@ void *handle_storage_server(void *socket_desc) {
                 storage_servers[i].ss_port == ss_info.ss_port) {
                 storage_servers[i].is_active = 1;
                 printf("Storage Server Reconnected:\n");
-                replay_commands(storage_servers[i].ip,storage_servers[i].port_client);
-                storage_servers[i].command_count=0;
+                replay_commands(storage_servers[i].ip, storage_servers[i].port_client);
+                storage_servers[i].command_count = 0;
                 mode = 0;
                 break;
             }

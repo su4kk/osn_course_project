@@ -103,6 +103,10 @@ void write_file(const char *file_path, int client_socket,char* global_nm_ip,int 
         }
     }
     pthread_mutex_unlock(&lock2);
+    pthread_mutex_lock(&lock);
+    add_accessible_path(file_path);
+    pthread_mutex_unlock(&lock);
+
 
     printf("Writing to file: %s\n", file_path);
 
@@ -158,6 +162,9 @@ void write_file(const char *file_path, int client_socket,char* global_nm_ip,int 
 
     fclose(file);
     printf("Data written to file: %s\n", file_path);
+    pthread_mutex_lock(&lock);
+    delete_accessible_path(file_path);
+    pthread_mutex_unlock(&lock);
     int sock = socket(AF_INET, SOCK_STREAM, 0);
     if (sock < 0) {
         perror("Failed to create socket");
