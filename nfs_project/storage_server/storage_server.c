@@ -254,9 +254,10 @@ void* handle_nm_request(void* args) {
     printf("Received backup data: %s\n", backup_data);
     // Add your backup handling code here
     char filepath[5000];
+    printf("Received Backup command with path: %s\n", arg1);
     snprintf(filepath, sizeof(filepath), "%s/%s", global_dir_path, arg1);
     printf("Saving backup data to: %s\n", filepath);
-    FILE *backup_file = fopen(arg1, "a");
+    FILE *backup_file = fopen(filepath, "a");
 
     if (!backup_file) {
         perror("Failed to open backup file");
@@ -268,23 +269,7 @@ void* handle_nm_request(void* args) {
     fwrite(backup_data, 1, bytes_received, backup_file);
     fclose(backup_file);
     printf("Backup data saved to: %s\n", filepath);
-    // Read the backup file and print its contents
-    FILE *read_backup_file = fopen(filepath, "r");
-    if (!read_backup_file) {
-        perror("Failed to open backup file for reading");
-        close(new_socket);
-        free(thread_args);
-        return NULL;
-    }
-
-    char read_buffer[BUFFER_SIZE];
-    size_t read_bytes;
-    while ((read_bytes = fread(read_buffer, 1, sizeof(read_buffer), read_backup_file)) > 0) {
-        printf("%.*s", (int)read_bytes, read_buffer);
-    }
-
-    fclose(read_backup_file);
-
+    // Read the backup file and print its content
     } else {
         const char *response = "ERROR: Invalid command from Naming Server\n";
         send(new_socket, response, strlen(response), 0);
