@@ -34,15 +34,38 @@ This project implements a distributed file system with a client-server architect
 ## Usage
 
 ### Client Commands
-
-- `read <file_path>`: Read the content of a file.
-- `write <file_path> --sync`: Write data to a file with synchronous confirmation.
-- `info <file_path>`: Get information about a file.
-- `stream <file_path>`: Stream audio from a file.
-- `create <file_path> <file_name>`: Create a new file.
-- `copy <source_path> <dest_path>`: Copy a file from source to destination.
-- `list <dir_path>`: List files in a directory.
-- `delete <file_path>`: Delete a file.
+Read the content of a file.
+```sh
+read <file_path>
+```
+Write data to a file with synchronous confirmation.
+```sh
+write <file_path> --sync
+```
+Get information about a file.
+```sh
+info <file_path>
+```
+Stream audio from a file.
+```sh
+stream <file_path>
+```
+Create a new file.
+```sh
+create <file_path> <file_name>
+```
+Copy a file from source to destination.
+```sh
+copy <source_path> <dest_path>
+```
+List files in a directory.
+```sh
+list <dir_path>
+```
+Delete a file.
+```sh
+delete <file_path>
+```
 
 ### Executable Files
 
@@ -128,3 +151,23 @@ To compile the project, use the provided `compile.sh` script:
 ```sh
 chmod +x compile.sh
 ./compile.sh
+### Running the Servers
+
+To start the Naming Server:
+
+```sh
+./naming_server <client_port> <storage_server_port>
+```
+
+To start a Storage Server:
+
+```sh
+./storage_server <NM_IP> <NM_PORT_to_connect> <CLIENT_PORT> <NM_PORT_TO_RECEIVE>  <ss_port_to_connect_other_ss> <HOMEDIR>
+```
+
+To start the Client:
+
+```sh
+./client <naming_server_ip> <naming_server_port>
+```
+
