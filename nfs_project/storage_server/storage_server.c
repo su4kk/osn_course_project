@@ -256,7 +256,7 @@ void* handle_nm_request(void* args) {
     char filepath[5000];
     snprintf(filepath, sizeof(filepath), "%s/%s", global_dir_path, arg1);
     printf("Saving backup data to: %s\n", filepath);
-    FILE *backup_file = fopen(filepath, "a");
+    FILE *backup_file = fopen(arg1, "a");
 
     if (!backup_file) {
         perror("Failed to open backup file");
