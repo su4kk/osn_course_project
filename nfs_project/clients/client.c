@@ -45,7 +45,8 @@ void read_file(int sock, const char *file_path) {
     // }
     if(file_info.port_client == 0){
        fprintf(stderr, "Error: File not found\n");
-        exit(FILE_NOT_FOUND);
+        //exit(FILE_NOT_FOUND);
+        return;
     }
     printf("File Info:\npath:%s\nip:%s\nport:%d\n", file_info.file_path,file_info.ip,file_info.port_client);
     
@@ -138,7 +139,7 @@ void write_file(int sock, const char *file_path) {
     }
    if (file_info.port_client == 0) {
         fprintf(stderr, "Error: File not found\n");
-        exit(FILE_NOT_FOUND);
+        return;
     }
     printf("File Info:\npath:%s\nip:%s\nport:%d\n", file_info.file_path, file_info.ip, file_info.port_client);
 

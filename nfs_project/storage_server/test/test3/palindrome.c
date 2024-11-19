@@ -12,4 +12,4 @@ int main(){
     printf("%c",stack[i]);
 
     return 0;
-}
+}gfeeeeee1234678912345678234567

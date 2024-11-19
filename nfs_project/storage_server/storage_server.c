@@ -28,6 +28,7 @@ int global_nm_port;
 // Array to store accessible file paths
 char accessible_paths[MAX_PATHS][BUFFER_SIZE];
 char CHARBUF[BUFFER_SIZE];
+char global_dir_path[BUFFER_SIZE];
 int num_paths = 0;
 
 // Function declarations
@@ -227,6 +228,56 @@ void* handle_nm_request(void* args) {
         delete_file_or_directory(arg1, new_socket);
     } else if (strcmp(command, "COPY") == 0) {
         handle_copy(new_socket, arg1, arg2);
+        } 
+    else if (strncmp(command, "Backup", 6) == 0) {
+        // Handle Backup command
+        // Add your backup handling code here
+        char backup_data[4096];
+    char backup_path[4096];
+    sscanf(command, "Backup %s", backup_path);
+    printf("Received Backup command with path: %s\n", command+7);
+    int bytes_received = recv(new_socket, backup_data, sizeof(backup_data), 0);
+    if (bytes_received <= 0) {
+        perror("Failed to receive backup data from Naming Server");
+        close(new_socket);
+        free(thread_args);
+        return NULL;
+    }
+    backup_data[bytes_received] = '\0';
+    printf("Received backup data: %s\n", backup_data);
+    // Add your backup handling code here
+    char filepath[BUFFER_SIZE];
+    snprintf(filepath, sizeof(filepath), "%s/%s", global_dir_path, arg1+2);
+    printf("Saving backup data to: %s\n", filepath);
+    FILE *backup_file = fopen(filepath, "a");
+
+    if (!backup_file) {
+        perror("Failed to open backup file");
+        close(new_socket);
+        free(thread_args);
+        return NULL;
+    }
+
+    fwrite(backup_data, 1, bytes_received, backup_file);
+    fclose(backup_file);
+    printf("Backup data saved to: %s\n", filepath);
+    // Read the backup file and print its contents
+    FILE *read_backup_file = fopen(filepath, "r");
+    if (!read_backup_file) {
+        perror("Failed to open backup file for reading");
+        close(new_socket);
+        free(thread_args);
+        return NULL;
+    }
+
+    char read_buffer[BUFFER_SIZE];
+    size_t read_bytes;
+    while ((read_bytes = fread(read_buffer, 1, sizeof(read_buffer), read_backup_file)) > 0) {
+        printf("%.*s", (int)read_bytes, read_buffer);
+    }
+
+    fclose(read_backup_file);
+
     } else {
         const char *response = "ERROR: Invalid command from Naming Server\n";
         send(new_socket, response, strlen(response), 0);
@@ -592,7 +643,9 @@ void* handle_client_request(void* socket_ptr) {
     } else if (strncmp(buffer, "WRITE", 5) == 0) {
         // Call the function to write a file
         printf("is it coming here ?\n");
-        write_file(buffer + 6, client_socket);
+        char *global_ss_ip = get_local_ip_address();
+        write_file(buffer + 6, client_socket,global_nm_ip,global_nm_port,global_ss_ip,ac);
+        
         // Check if the write command has --sync at the end
         if (strstr(buffer, "--sync") == NULL) {
             // Send write command to storage server
@@ -624,6 +677,7 @@ void* handle_client_request(void* socket_ptr) {
 
             char write_command[BUFFER_SIZE];
             snprintf(write_command, sizeof(write_command), "write %s", buffer + 6);
+            sleep(2);
             send(nm_sock, write_command, strlen(write_command), 0);
             close(nm_sock);
         
@@ -906,7 +960,8 @@ int main(int argc, char const *argv[]) {
     global_nm_port = nm_port;
     // Get the local IP address
     char *ip = get_local_ip_address();
-
+    ac=nm_port_receive;
+    strcpy(global_dir_path,homedir);
     // Create threads for client connection and storage server
     pthread_t client_thread, storage_server_thread, nm_thread;
 

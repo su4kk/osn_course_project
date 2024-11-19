@@ -92,7 +92,7 @@ void read_file(const char *file_path, int client_socket) {
     close(fd);
 }
 
-void write_file(const char *file_path, int client_socket) {
+void write_file(const char *file_path, int client_socket,char* global_nm_ip,int global_nm_port,char* global_ss_ip,int global_ss_port) {
     pthread_mutex_lock(&lock2);
     for (int i = 0; i < num_files_being_read; i++) {
         if (strcmp(files_being_read[i], file_path) == 0) {
@@ -157,6 +157,42 @@ void write_file(const char *file_path, int client_socket) {
 
     fclose(file);
     printf("Data written to file: %s\n", file_path);
+    int sock = socket(AF_INET, SOCK_STREAM, 0);
+    if (sock < 0) {
+        perror("Failed to create socket");
+        return;
+    }
+
+    struct sockaddr_in server_addr;
+    memset(&server_addr, 0, sizeof(server_addr));
+    server_addr.sin_family = AF_INET;
+    server_addr.sin_port = htons(global_nm_port);
+
+    if (inet_pton(AF_INET, global_nm_ip, &server_addr.sin_addr) <= 0) {
+        perror("Invalid address or address not supported");
+        close(sock);
+        return;
+    }
+
+    if (connect(sock, (struct sockaddr *)&server_addr, sizeof(server_addr)) < 0) {
+        perror("Connection to main server failed");
+        close(sock);
+        return;
+    }
+
+    // Send a message to the main server
+    char message[BUFFER_SIZE];
+    snprintf(message, sizeof(message), "%s %d %s", global_ss_ip, global_ss_port,file_path);
+    
+    send(sock, message, strlen(message), 0);
+    sleep(3);
+    send(sock, buffer, bytes_received, 0);
+
+
+    // Close the socket
+    close(sock);
+
+
 }
 
 void copy_to_file(const char *file_path, int client_socket) {

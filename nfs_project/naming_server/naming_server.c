@@ -993,9 +993,10 @@ int active_status=1;
             if(storage_servers[i].is_active == 0)
             { printf("SERVER NOT ACTIVE SEARCHING FOR BACKUP_SERVERS");
                 active_status = 0;
-                  if (check_active_server(storage_servers[i].backup_ip1, storage_servers[i].backup_port1)) {
-                    strcpy(response_info.ip, storage_servers[i].backup_ip1);
-                    response_info.port_client = storage_servers[i].backup_port1;
+                  
+                if (check_active_server(storage_servers[i].backup_ip2, storage_servers[i].backup_port2)) {
+                    strcpy(response_info.ip, storage_servers[i].backup_ip2);
+                    response_info.port_client = storage_servers[i].backup_port2;
                     char* a=getaccesspath(response_info.ip,response_info.port_client);
                     char command[2000];
                     snprintf(command,sizeof(command),"%s/%s",a,arg1);
@@ -1003,9 +1004,9 @@ int active_status=1;
                     active_status=1;
                     break;
                 }
-                else if (check_active_server(storage_servers[i].backup_ip2, storage_servers[i].backup_port2)) {
-                    strcpy(response_info.ip, storage_servers[i].backup_ip2);
-                    response_info.port_client = storage_servers[i].backup_port2;
+                else if (check_active_server(storage_servers[i].backup_ip1, storage_servers[i].backup_port1)) {
+                    strcpy(response_info.ip, storage_servers[i].backup_ip1);
+                    response_info.port_client = storage_servers[i].backup_port1;
                     char* a=getaccesspath(response_info.ip,response_info.port_client);
                     char command[2000];
                     snprintf(command,sizeof(command),"%s/%s",a,arg1);
@@ -1325,6 +1326,109 @@ printf("%s %d %d %d\n",storage_servers[i].ip,storage_servers[i].port_nm,storage_
                 }
             }
             
+        }
+         else
+        {
+            char write_command[BUFFER_SIZE];
+            char arg1[BUFFER_SIZE];
+            char ss_ip[INET_ADDRSTRLEN];
+            char file_path[BUFFER_SIZE];
+            int ss_port=0;
+            printf("Invalid message received from storage server THIS IS THE BUFFER:\n%s\n",buffer100);
+            char additional_message[BUFFER_SIZE];
+            // int additional_bytes_received = recv(sock, additional_message, sizeof(additional_message) - 1, 0);
+            // if (additional_bytes_received > 0) {
+            //     additional_message[additional_bytes_received] = '\0';
+            //     printf("Additional message received from storage server: %s\n", additional_message);
+            // } else {
+            //     perror("Failed to receive additional message from storage server");
+            // }
+            char *token = strtok(buffer100, " ");
+            if (token != NULL) {
+                strcpy(ss_ip, token);
+                token = strtok(NULL, " ");
+            }
+            if (token != NULL) {
+                ss_port = atoi(token);
+                token = strtok(NULL, " ");
+            }
+            if (token != NULL) {
+                strcpy(file_path, token);
+            }
+            //sscanf(buffer100, "%s %d %s", ss_ip, &ss_port, file_path);
+
+            printf("File write operation completed. Storage Server IP: %s, Port: %d %s\n", ss_ip, ss_port, file_path);
+
+            /*
+            Invalid message received from storage server THIS IS THE BUFFER:
+            File write operation completed. Storage Server IP: 10.2.128.164, Port: 20021 ./test/temp5/test/temp5/temp6/test/inner/temp.txt
+            */
+            int backup1_nm_port = -1;
+            int backup2_nm_port = -1;
+            char backupip1[INET_ADDRSTRLEN] = {0};
+            char backupip2[INET_ADDRSTRLEN] = {0};
+            for (int i = 0; i < server_count; i++) {
+                printf("Comparing: %s %s %d %d %d %d\n", storage_servers[i].ip, ss_ip, storage_servers[i].port_nm, ss_port, storage_servers[i].port_client, storage_servers[i].ss_port);
+                if (strcmp(storage_servers[i].ip, ss_ip) == 0 && storage_servers[i].port_nm == ss_port) {
+                    printf("EVERYTHING IS EQUAL WHAT IS THE ISSUE ???????");
+                    strcpy(backupip1, storage_servers[i].backup_ip1);
+                    backup1_nm_port = storage_servers[i].backup_port1;
+                    strcpy(backupip2, storage_servers[i].backup_ip2);
+                    backup2_nm_port = storage_servers[i].backup_port2;
+                    break;
+                }
+            }
+            printf("Backup 1 IP: %s, Port: %d\n", backupip1, backup1_nm_port);
+            printf("Backup 2 IP: %s, Port: %d\n", backupip2, backup2_nm_port);
+            char data[4096];
+            int bytes_received = recv(sock, data, sizeof(data) - 1, 0);
+            if (bytes_received > 0) {
+                data[bytes_received] = '\0';
+                printf("Data received from storage server: %s\n", data);
+            } else {
+                perror("Failed to receive data from storage server");
+            }
+            printf("Invalid message received from storage server\n");
+            for (int i = 0; i < server_count; i++) {
+                if (storage_servers[i].is_active) {
+                    printf("Comparing: %s %s %d %d\n", storage_servers[i].ip, backupip1, storage_servers[i].port_client, backup1_nm_port);
+                    printf("Comparing: %s %s %d %d\n", storage_servers[i].ip, backupip2, storage_servers[i].port_client, backup2_nm_port);
+                    if ((strcmp(storage_servers[i].ip, backupip1) == 0 && storage_servers[i].port_client == backup1_nm_port) ||
+                        (strcmp(storage_servers[i].ip, backupip2) == 0 && storage_servers[i].port_client == backup2_nm_port)) {
+                        printf("Active server matches with backup: IP: %s, Port: %d\n", storage_servers[i].ip, storage_servers[i].port_client);
+                        int backup_sock;
+                        struct sockaddr_in backup_addr;
+                        sleep(5);
+                        if ((backup_sock = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
+                            perror("Socket creation error");
+                            continue;
+                        }
+
+                        backup_addr.sin_family = AF_INET;
+                        backup_addr.sin_port = htons(storage_servers[i].port_nm);
+
+                        if (inet_pton(AF_INET, storage_servers[i].ip, &backup_addr.sin_addr) <= 0) {
+                            perror("Invalid address/ Address not supported");
+                            close(backup_sock);
+                            continue;
+                        }
+
+                        if (connect(backup_sock, (struct sockaddr *)&backup_addr, sizeof(backup_addr)) < 0) {
+                            perror("Connection to backup storage server failed");
+                            close(backup_sock);
+                            continue;
+                        }
+
+                        
+                        char backup_command[BUFFER_SIZE];
+                        snprintf(backup_command, sizeof(backup_command), "Backup %s", file_path);
+                        send(backup_sock, backup_command, strlen(backup_command), 0);
+                        sleep(2);
+                        send(backup_sock, data, strlen(data), 0);
+                        close(backup_sock);
+                    }
+                }
+            }
         }
         close(sock);
     }
