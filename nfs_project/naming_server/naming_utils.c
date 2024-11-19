@@ -330,6 +330,7 @@ void insert_trie_node(Trie *trie, const char *path, TrieNode *new_node) {
 
 // Function to deep copy the trie of directory arg1 to that of directory arg2
 void copy_directory_trie(Trie *trie, const char *arg1, const char *arg2) {
+    printf("Copying directory trie from %s to %s\n", arg1, arg2);
     TrieNode *source_node = find_trie_node(trie, arg1);
     if (source_node == NULL) {
         printf("Source directory not found\n");

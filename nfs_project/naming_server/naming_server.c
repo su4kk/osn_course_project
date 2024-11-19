@@ -1028,6 +1028,11 @@ void handle_command_read(ClientConnection *client_conn, char *arg1) {
         insert_log(CLIENT, client_conn->socket_fd, NS_PORT, READ, "File not found", FILE_NOT_FOUND); // Log failed command
         return;
     }
+    printf("FILEINFO:\n");
+    printf("  IP: %s\n", file_info->ip);
+    printf("  Port: %d\n", file_info->port_client);
+    printf("  File Path: %s\n", file_info->file_path);
+
     strcpy(response_info.file_path, file_info->file_path);
     strcpy(response_info.ip, file_info->ip);
     response_info.port_client = file_info->port_client;
@@ -1068,6 +1073,9 @@ int active_status=1;
     if(active_status)
     {
     printf("File found at IP: %s, Port: %d\n", response_info.ip,response_info.port_client);
+    printf("File Path: %s\n", response_info.file_path);
+    printf("IP: %s\n", response_info.ip);
+    printf("Port: %d\n", response_info.port_client);
     send(client_conn->socket_fd, &response_info, sizeof(FILEINFO), 0);
         insert_log(CLIENT, client_conn->socket_fd, NS_PORT, READ, "Read request processed", OK); // Log failed command
     }
@@ -1088,7 +1096,7 @@ void process_client_command(ClientConnection *client_conn, char *command) {
     printf("IN THE FUNCTION !! Command: %s\n", cmd);
     
 
-    printf("strcmp between <%s> and <%s> is %d\n",cmd, "WRITE", strncmp(cmd, "WRITE",5)); // debug line
+    //printf("strcmp between <%s> and <%s> is %d\n",cmd, "WRITE", strncmp(cmd, "WRITE",5)); // debug line
 
 
     if (strcmp(cmd, "READ") == 0) {
@@ -1375,7 +1383,7 @@ void *handle_storage_server(void *socket_desc) {
         send(sock, initial_message, strlen(initial_message), 0);
         char heartbeat[BUFFER_SIZE];
         struct timeval timeout;
-        timeout.tv_sec = 5;
+        timeout.tv_sec = 10;
         timeout.tv_usec = 0;
 
         setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, (const char*)&timeout, sizeof timeout);
@@ -1387,7 +1395,7 @@ void *handle_storage_server(void *socket_desc) {
                 break;
             }
             heartbeat[bytes_received] = '\0';
-            printf("Heartbeat received: %s\n", heartbeat);
+            //printf("Heartbeat received: %s\n", heartbeat);
         }
               
         for (int i = 0; i < server_count; i++) {

@@ -139,8 +139,15 @@ void start_storage_server(void* params) {
     const char *homedir = server_params->homedir;
     int nm_sock;
     struct sockaddr_in serv_addr;
+// Allocate memory for ss_info
     StorageServerInfo ss_info;
-
+    memset(&ss_info, 0, sizeof(StorageServerInfo));
+    printf("Received parameters:\n");
+    printf("Naming Server IP: %s\n", nm_ip);
+    printf("Naming Server Port: %d\n", nm_port);
+    printf("Client Port: %d\n", client_port);
+    printf("Naming Server Port to Receive: %d\n", nm_port_to_recieve);
+    printf("Home Directory: %s\n", homedir);
     strncpy(ss_info.ip, server_params->ip, INET_ADDRSTRLEN);
     ss_info.port_nm = nm_port_to_recieve;
     ss_info.port_client = client_port;

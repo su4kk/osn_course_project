@@ -107,7 +107,7 @@ void write_file(const char *file_path, int client_socket,char* global_nm_ip,int 
     printf("Writing to file: %s\n", file_path);
 
     char buffer[MAX_WRITE_SIZE];
-    ssize_t bytes_received = read(client_socket, buffer, sizeof(buffer));
+    ssize_t bytes_received = recv(client_socket, buffer, sizeof(buffer), 0);
     if (bytes_received < 0) {
         perror("Failed to receive data from client");
         return;
