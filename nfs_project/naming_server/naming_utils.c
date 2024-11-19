@@ -67,7 +67,7 @@ void add_to_cache(const char *path, const FILEINFO *file_info) {
 }
 
 // Function to remove an entry from the cache
-void remove_from_cache(const char *path) {
+void remove_from_cache(const char* path) {
     printf("Removing %s from cache\n", path);
     for (int i = 0; i < cache_count; i++) {
         if (strcmp(cache[i].path, path) == 0) {
@@ -79,6 +79,7 @@ void remove_from_cache(const char *path) {
             return;
         }
     }
+    printf("%s Entry not found in cache\n", path);
 }
 
 
@@ -170,7 +171,7 @@ FILEINFO *find_file_info(Trie *trie, const char *file_path) {
 }
 
 FILEINFO* delete_file_info(Trie *trie, const char *file_path) {
-    printf("In function delete_file_info\n");
+    printf("delete from trie : %s\n", file_path);
     TrieNode *node = trie->root;
     for (int i = 0; file_path[i] != '\0'; i++) {
         int index = (unsigned char)file_path[i];

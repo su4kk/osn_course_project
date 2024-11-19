@@ -412,18 +412,25 @@ void create_file(const char *file_path, const char *file_name, int client_socket
         int result = system(command);
         if (result != 0) {
             perror("Failed to create directory");
-            return;
         }
         }
+        int k=0;
         int fd = open(full_path, O_WRONLY | O_CREAT | O_EXCL, 0644);
         if (fd < 0) {
             perror("Failed to create file");
-            return;
+            k=1;
         }
 
         close(fd);
+        if(k==0){
         const char *response = "File created successfully";
         send(client_socket, response, strlen(response), 0);
+        }
+        else
+        {
+             const char *response = "File created failyfully";
+            send(client_socket, response, strlen(response), 0);
+        }
     } else {
         // It's a directory, create the directory
         //char command[BUFFER_SIZE];

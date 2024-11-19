@@ -135,7 +135,7 @@ void write_file(int sock, const char *file_path) {
     FILEINFO file_info;
     if (read(sock, &file_info, sizeof(file_info)) <= 0) {
         fprintf(stderr, "Error retrieving file info\n");
-        exit(INFO_RETRIEVAL_FAILED);
+        return;
     }
    if (file_info.port_client == 0) {
         fprintf(stderr, "Error: File not found\n");
@@ -184,12 +184,12 @@ void write_file(int sock, const char *file_path) {
     }
     char *sync_flag = strstr(file_path, " --sync");
     if (sync_flag == NULL) {
-        printf("Waiting for synchronous write confirmation\n");
+        printf("Waiting for asynchronous write confirmation\n");
         char sync_response[BUFFER_SIZE];
         int bytes_received = recv(sock, sync_response, sizeof(sync_response), 0);
         if (bytes_received > 0) {
             sync_response[bytes_received] = '\0';
-            printf("Synchronous write response: %s\n", sync_response);
+            printf("aSynchronous write response: %s\n", sync_response);
         }
     }
     close(ss_sock);
@@ -207,7 +207,7 @@ void get_file_info(int sock, const char *file_path) {
     }
    if (file_info.port_client == 0) {
         fprintf(stderr, "Error: File not found\n");
-        exit(FILE_NOT_FOUND);
+        return;
     }
     printf("File Info:\npath:%s\nip:%s\nport:%d\n", file_info.file_path, file_info.ip, file_info.port_client);
 
@@ -291,7 +291,7 @@ void stream_audio_file(int sock, const char *file_path) {
     FILEINFO file_info;
      if (read(sock, &file_info, sizeof(file_info)) <= 0) {
         fprintf(stderr, "Error retrieving file info\n");
-        exit(INFO_RETRIEVAL_FAILED);
+        return;
     }
     if (file_info.port_client == 0) {
         printf( "File not found to receive file info from naming server\n");
@@ -330,7 +330,7 @@ void stream_audio_file(int sock, const char *file_path) {
     if (!pipe) {
         perror("Failed to open audio player");
         close(ss_sock);
-        exit(EXIT_FAILURE);
+        return;
     }
 
     // Read incoming data and pass it to mpv
@@ -361,7 +361,7 @@ void create_file(int sock, const char *file_path, const char *file_name) {
     int bytes_received = recv(sock, response, sizeof(response), 0);
     if (bytes_received <= 0) {
         fprintf(stderr, "Error creating file\n");
-        exit(CREATE_FAILED);
+        
     }
    
         response[bytes_received] = '\0';
@@ -377,7 +377,7 @@ void delete_file(int sock, const char *file_path) {
     int bytes_received = recv(sock, response, sizeof(response), 0);
      if (bytes_received <= 0) {
         fprintf(stderr, "Error deleting file\n");
-        exit(DELETE_FAILED);
+        return;
     }
     if (bytes_received > 0) {
         response[bytes_received] = '\0';

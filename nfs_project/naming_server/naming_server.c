@@ -97,6 +97,15 @@ void addcommand(const char* ip , int port , char * command)
 void handle_command_create(ClientConnection *client_conn, char *command, char *arg1, char *arg2) {
     printf("Processing CREATE command for file: %s\n", arg2);
     FILEINFO *dir_info = find_directory_info(file_trie, arg1);
+    char full_path[MAX_FILE_PATH_SIZE];
+    snprintf(full_path, sizeof(full_path), "%s/%s", arg1, arg2);
+    FILEINFO *file_info = find_file_info(file_trie, full_path);
+    if (file_info != NULL) {
+        char *response = "File already exists\n";
+        send(client_conn->socket_fd, response, strlen(response), 0);
+        insert_log(CLIENT, client_conn->socket_fd, NS_PORT, CREATE, "File already exists", FILE_NOT_FOUND);
+        return;
+    }
     if (dir_info == NULL) {
         char *response = "Directory not found\n";
         send(client_conn->socket_fd, response, strlen(response), 0);
