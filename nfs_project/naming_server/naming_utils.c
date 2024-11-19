@@ -231,6 +231,7 @@ void traverse_trie(TrieNode *node, char *path, int depth, int client_socket) {
         strncpy(full_path, path, depth);
         full_path[depth] = '\0';
         strcat(full_path, "\n");
+        printf("sending %s\n", full_path);
         send(client_socket, full_path, strlen(full_path), 0);
         //printf("sent %s\n", full_path);
     }
@@ -260,6 +261,8 @@ void list_files(Trie* trie, const char *dir_path, int client_socket) {
     strncpy(path, dir_path, MAX_FILE_PATH_SIZE);
     int depth = strlen(dir_path);
     traverse_trie(node, path, depth, client_socket);
+    // Send "STOP" to the client to indicate the end of the list
+    send(client_socket, "STOP\n", 5, 0);
 }
 
 
