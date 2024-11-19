@@ -262,7 +262,7 @@ void list_files(Trie* trie, const char *dir_path, int client_socket) {
     int depth = strlen(dir_path);
     traverse_trie(node, path, depth, client_socket);
     // Send "STOP" to the client to indicate the end of the list
-    send(client_socket, "STOP\n", 5, 0);
+
 }
 
 

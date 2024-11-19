@@ -1118,6 +1118,7 @@ void process_client_command(ClientConnection *client_conn, char *command) {
     else if(strcmp(cmd,"list")==0){
         printf("list command to %s\n", arg1);
         list_files(file_trie, arg1, client_conn->socket_fd);
+        sleep(1);
         char* response = "STOP\n";
         send(client_conn->socket_fd, response, strlen(response), 0);
     }
@@ -1506,7 +1507,7 @@ printf("%s %d %d %d\n",storage_servers[i].ip,storage_servers[i].port_nm,storage_
                         printf("Active server matches with backup: IP: %s, Port: %d\n", storage_servers[i].ip, storage_servers[i].port_client);
                         int backup_sock;
                         struct sockaddr_in backup_addr;
-                        sleep(5);
+                        sleep(1);
                         if ((backup_sock = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
                             perror("Socket creation error");
                             continue;
@@ -1531,7 +1532,7 @@ printf("%s %d %d %d\n",storage_servers[i].ip,storage_servers[i].port_nm,storage_
                         char backup_command[5000];
                         snprintf(backup_command, sizeof(backup_command), "Backup %s", file_path);
                         send(backup_sock, backup_command, strlen(backup_command), 0);
-                        sleep(2);
+                        sleep(1);
                         send(backup_sock, data, strlen(data), 0);
                         close(backup_sock);
                     }

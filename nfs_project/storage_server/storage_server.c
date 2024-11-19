@@ -191,7 +191,7 @@ void start_storage_server(void* params) {
     printf("%d client port\n", client_port);
     const char register_message[BUFFER_SIZE] = "REGISTER";
     send(nm_sock, register_message, strlen(register_message), 0);
-    sleep(10);
+    sleep(1);
     send(nm_sock, &ss_info, sizeof(ss_info), 0);
     printf("Storage Server registered with Naming Server at %s:%d\n", nm_ip, nm_port);
     char buffer[BUFFER_SIZE];
