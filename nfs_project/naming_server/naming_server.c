@@ -82,6 +82,18 @@ int check_active_server(const char *ip, int port) {
 }
 static ClientInfo write_clients[MAX_CONNECTIONS];
 static int write_client_count = 0;
+void addcommand(const char* ip , int port , char * command)
+{
+      for (int i = 0; i < server_count; i++) {
+        if (strcmp(storage_servers[i].ip, ip) == 0 && storage_servers[i].port_client == port) {
+            int z=storage_servers[i].command_count;
+            strcpy(storage_servers[i].commands[z],command);
+            storage_servers[i].command_count+=1;
+            break;
+        }
+    }
+    return ;
+}
 void handle_command_create(ClientConnection *client_conn, char *command, char *arg1, char *arg2) {
     printf("Processing CREATE command for file: %s\n", arg2);
     FILEINFO *dir_info = find_directory_info(file_trie, arg1);
@@ -173,6 +185,30 @@ void handle_command_create(ClientConnection *client_conn, char *command, char *a
     close(storage_sock);
 if(backup1_nm_port!=0 && backup1_nm_port!= -1 &&  backupip1[0]!= '\0' )
     { 
+         int backup1_active=check_active_server(backupip1,backup1_nm_port);
+      char *src_folder;
+    char arg[1000];
+    // printf("\n%d\n",backup1_nm_port);
+      for (int i = 0; i < server_count; i++) {
+        // printf(" %d %s %d\n",i,storage_servers[i].ip,storage_servers[i].port_client);
+        if ((strcmp(storage_servers[i].ip, backupip1) == 0) && (storage_servers[i].port_client == backup1_nm_port)) {
+           src_folder = strtok(storage_servers[i].accessible_paths, ",");
+           printf("%s\n",src_folder);
+           strcpy(arg1,src_folder);
+            break;
+        }
+    }
+     char name[100];
+    char dir_path[1000];
+    char file_name [100];
+    sscanf(command,"%s %s %s",name,dir_path,file_name);
+     char command2[5000];
+    snprintf(command2,sizeof(command2),"%s %s/%s %s",name,arg1,dir_path,file_name);
+    if(backup1_active == 0 )
+    {
+        addcommand(backupip1,backup1_nm_port,command2);
+    }
+    else{
          int backup_storage_sock1;
     struct sockaddr_in storage_addr;
     if ((backup_storage_sock1 = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
@@ -200,24 +236,7 @@ if(backup1_nm_port!=0 && backup1_nm_port!= -1 &&  backupip1[0]!= '\0' )
     }
 
     printf("Connected to storage server at IP: %s, Port: %d\n", backupip1, backup1_nm_port);
-    char name[100];
-    char dir_path[1000];
-    char file_name [100];
-    sscanf(command,"%s %s %s",name,dir_path,file_name);
-    char *src_folder;
-    char arg[1000];
-    // printf("\n%d\n",backup1_nm_port);
-      for (int i = 0; i < server_count; i++) {
-        // printf(" %d %s %d\n",i,storage_servers[i].ip,storage_servers[i].port_client);
-        if ((strcmp(storage_servers[i].ip, backupip1) == 0) && (storage_servers[i].port_client == backup1_nm_port)) {
-           src_folder = strtok(storage_servers[i].accessible_paths, ",");
-           printf("%s\n",src_folder);
-           strcpy(arg1,src_folder);
-            break;
-        }
-    }
-    char command2[5000];
-    snprintf(command2,sizeof(command2),"%s %s/%s %s",name,arg1,dir_path,file_name);
+
     // printf("%s\n",command2);
     send(backup_storage_sock1, command2, strlen(command2), 0);
 
@@ -241,9 +260,32 @@ if(backup1_nm_port!=0 && backup1_nm_port!= -1 &&  backupip1[0]!= '\0' )
     }
     close(backup_storage_sock1);
     }
-
+    }
 if(backup2_nm_port!=0 && backup2_nm_port!= -1 &&  backupip2[0]!= '\0' )
-    { 
+    {  int backup2_active=check_active_server(backupip2,backup2_nm_port);
+    char name[100];
+    char dir_path[1000];
+    char file_name [100];
+    sscanf(command,"%s %s %s",name,dir_path,file_name);
+    char *src_folder;
+    char arg[1000];
+    // printf("\n%d\n",backup2_nm_port);
+      for (int i = 0; i < server_count; i++) {
+        // printf(" %d %s %d\n",i,storage_servers[i].ip,storage_servers[i].port_client);
+        if ((strcmp(storage_servers[i].ip, backupip2) == 0) && (storage_servers[i].port_client == backup2_nm_port)) {
+           src_folder = strtok(storage_servers[i].accessible_paths, ",");
+           printf("%s\n",src_folder);
+           strcpy(arg1,src_folder);
+            break;
+        }
+    }
+    char command2[5000];
+    snprintf(command2,sizeof(command2),"%s %s/%s %s",name,arg1,dir_path,file_name);
+    if(backup2_active == 0 )
+    {
+        addcommand(backupip2,backup2_nm_port,command2);
+    }
+    else{
          int backup_storage_sock2;
     struct sockaddr_in storage_addr;
     if ((backup_storage_sock2 = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
@@ -271,24 +313,7 @@ if(backup2_nm_port!=0 && backup2_nm_port!= -1 &&  backupip2[0]!= '\0' )
     }
 
     printf("Connected to storage server at IP: %s, Port: %d\n", backupip2, backup2_nm_port);
-    char name[100];
-    char dir_path[1000];
-    char file_name [100];
-    sscanf(command,"%s %s %s",name,dir_path,file_name);
-    char *src_folder;
-    char arg[1000];
-    // printf("\n%d\n",backup2_nm_port);
-      for (int i = 0; i < server_count; i++) {
-        // printf(" %d %s %d\n",i,storage_servers[i].ip,storage_servers[i].port_client);
-        if ((strcmp(storage_servers[i].ip, backupip2) == 0) && (storage_servers[i].port_client == backup2_nm_port)) {
-           src_folder = strtok(storage_servers[i].accessible_paths, ",");
-           printf("%s\n",src_folder);
-           strcpy(arg1,src_folder);
-            break;
-        }
-    }
-    char command2[5000];
-    snprintf(command2,sizeof(command2),"%s %s/%s %s",name,arg1,dir_path,file_name);
+
     // printf("%s\n",command2);
     send(backup_storage_sock2, command2, strlen(command2), 0);
 
@@ -312,6 +337,7 @@ if(backup2_nm_port!=0 && backup2_nm_port!= -1 &&  backupip2[0]!= '\0' )
     }
     close(backup_storage_sock2);
     }
+         }
     send(client_conn->socket_fd, storage_response, bytes_received, 0);
     
 }
@@ -809,7 +835,30 @@ void handle_command_delete(ClientConnection *client_conn, char *command, char *a
         close(storage_sock);
                    
 if(backup1_nm_port!=0 && backup1_nm_port!= -1 &&  backupip1[0]!= '\0' )
-    { 
+    {  int backup1_active=check_active_server(backupip1,backup1_nm_port);
+        char name[100];
+    char dir_path[1000];
+    char file_name [100];
+    sscanf(command,"%s %s",name,dir_path);
+    char *src_folder;
+    char arg[1000];
+    // printf("\n%d\n",backup1_nm_port);
+      for (int i = 0; i < server_count; i++) {
+        // printf(" %d %s %d\n",i,storage_servers[i].ip,storage_servers[i].port_client);
+        if ((strcmp(storage_servers[i].ip, backupip1) == 0) && (storage_servers[i].port_client == backup1_nm_port)) {
+           src_folder = strtok(storage_servers[i].accessible_paths, ",");
+           printf("%s\n",src_folder);
+           strcpy(arg1,src_folder);
+            break;
+        }
+    }
+    char command2[5000];
+    snprintf(command2,sizeof(command2),"%s %s/%s",name,arg1,dir_path);
+    if(backup1_active == 0 )
+    {
+        addcommand(backupip1,backup1_nm_port,command2);
+    }
+    else{      
          int backup_storage_sock1;
     struct sockaddr_in storage_addr;
     if ((backup_storage_sock1 = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
@@ -837,16 +886,26 @@ if(backup1_nm_port!=0 && backup1_nm_port!= -1 &&  backupip1[0]!= '\0' )
     }
 
     printf("Connected to storage server at IP: %s, Port: %d\n", backupip1, backup1_nm_port);
-    char name[100];
+
+    // printf("%s\n",command2);
+    send(backup_storage_sock1, command2, strlen(command2), 0);
+
+    close(backup_storage_sock1);
+    }
+    }
+    
+if(backup2_nm_port!=0 && backup2_nm_port!= -1 &&  backupip2[0]!= '\0' )
+    {   int backup2_active=check_active_server(backupip2,backup2_nm_port);
+        char name[100];
     char dir_path[1000];
     char file_name [100];
     sscanf(command,"%s %s",name,dir_path);
     char *src_folder;
     char arg[1000];
-    // printf("\n%d\n",backup1_nm_port);
+    // printf("\n%d\n",backup2_nm_port);
       for (int i = 0; i < server_count; i++) {
         // printf(" %d %s %d\n",i,storage_servers[i].ip,storage_servers[i].port_client);
-        if ((strcmp(storage_servers[i].ip, backupip1) == 0) && (storage_servers[i].port_client == backup1_nm_port)) {
+        if ((strcmp(storage_servers[i].ip, backupip2) == 0) && (storage_servers[i].port_client == backup2_nm_port)) {
            src_folder = strtok(storage_servers[i].accessible_paths, ",");
            printf("%s\n",src_folder);
            strcpy(arg1,src_folder);
@@ -855,15 +914,11 @@ if(backup1_nm_port!=0 && backup1_nm_port!= -1 &&  backupip1[0]!= '\0' )
     }
     char command2[5000];
     snprintf(command2,sizeof(command2),"%s %s/%s",name,arg1,dir_path);
-    // printf("%s\n",command2);
-    send(backup_storage_sock1, command2, strlen(command2), 0);
-
-    close(backup_storage_sock1);
+    if(backup2_active == 0 )
+    {
+        addcommand(backupip2,backup2_nm_port,command2);
     }
-
-    
-if(backup2_nm_port!=0 && backup2_nm_port!= -1 &&  backupip2[0]!= '\0' )
-    { 
+    else{
          int backup_storage_sock2;
     struct sockaddr_in storage_addr;
     if ((backup_storage_sock2 = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
@@ -891,28 +946,11 @@ if(backup2_nm_port!=0 && backup2_nm_port!= -1 &&  backupip2[0]!= '\0' )
     }
 
     printf("Connected to storage server at IP: %s, Port: %d\n", backupip2, backup2_nm_port);
-    char name[100];
-    char dir_path[1000];
-    char file_name [100];
-    sscanf(command,"%s %s",name,dir_path);
-    char *src_folder;
-    char arg[1000];
-    // printf("\n%d\n",backup2_nm_port);
-      for (int i = 0; i < server_count; i++) {
-        // printf(" %d %s %d\n",i,storage_servers[i].ip,storage_servers[i].port_client);
-        if ((strcmp(storage_servers[i].ip, backupip2) == 0) && (storage_servers[i].port_client == backup2_nm_port)) {
-           src_folder = strtok(storage_servers[i].accessible_paths, ",");
-           printf("%s\n",src_folder);
-           strcpy(arg1,src_folder);
-            break;
-        }
-    }
-    char command2[5000];
-    snprintf(command2,sizeof(command2),"%s %s/%s",name,arg1,dir_path);
-    // printf("%s\n",command2);
+ 
     send(backup_storage_sock2, command2, strlen(command2), 0);
 
     close(backup_storage_sock2);
+    }
     }
     }
 }
@@ -992,11 +1030,10 @@ int active_status=1;
     
             if(storage_servers[i].is_active == 0)
             { printf("SERVER NOT ACTIVE SEARCHING FOR BACKUP_SERVERS");
-                active_status = 0;
-                  
-                if (check_active_server(storage_servers[i].backup_ip2, storage_servers[i].backup_port2)) {
-                    strcpy(response_info.ip, storage_servers[i].backup_ip2);
-                    response_info.port_client = storage_servers[i].backup_port2;
+                active_status = 0;   
+                if (check_active_server(storage_servers[i].backup_ip1, storage_servers[i].backup_port1)) {
+                    strcpy(response_info.ip, storage_servers[i].backup_ip1);
+                    response_info.port_client = storage_servers[i].backup_port1;
                     char* a=getaccesspath(response_info.ip,response_info.port_client);
                     char command[2000];
                     snprintf(command,sizeof(command),"%s/%s",a,arg1);
@@ -1004,9 +1041,9 @@ int active_status=1;
                     active_status=1;
                     break;
                 }
-                else if (check_active_server(storage_servers[i].backup_ip1, storage_servers[i].backup_port1)) {
-                    strcpy(response_info.ip, storage_servers[i].backup_ip1);
-                    response_info.port_client = storage_servers[i].backup_port1;
+                else if (check_active_server(storage_servers[i].backup_ip2, storage_servers[i].backup_port2)) {
+                    strcpy(response_info.ip, storage_servers[i].backup_ip2);
+                    response_info.port_client = storage_servers[i].backup_port2;
                     char* a=getaccesspath(response_info.ip,response_info.port_client);
                     char command[2000];
                     snprintf(command,sizeof(command),"%s/%s",a,arg1);
@@ -1070,6 +1107,57 @@ void process_client_command(ClientConnection *client_conn, char *command) {
 }
 
 
+void replay_commands(const char* ip , int port)
+{    
+   
+    for (int i =0;i<server_count;i++)
+    {
+        if (storage_servers[i].port_client==port && strcmp(storage_servers[i].ip ,ip)==0)
+        {
+            for ( int j=0;j<storage_servers[i].command_count;j++)
+            {    int backup_storage_sock1;
+    struct sockaddr_in storage_addr;
+    if ((backup_storage_sock1 = socket(AF_INET, SOCK_STREAM, 0)) < 0) {
+        perror("Socket creation error");
+        // insert_log(CLIENT, client_conn->socket_fd, backup1_nm_port, CREATE, "Socket creation failed", 500); // Log failed command
+
+        return;
+    }
+
+    storage_addr.sin_family = AF_INET;
+    storage_addr.sin_port = htons(port);
+
+    if (inet_pton(AF_INET, ip, &storage_addr.sin_addr) <= 0) {
+        perror("Invalid address/ Address not supported");
+        close(backup_storage_sock1);
+        // insert_log(CLIENT, client_conn->socket_fd, backup1_nm_port, CREATE, "Invalid address", 400); // Log failed command
+        return;
+    }
+
+    if (connect(backup_storage_sock1, (struct sockaddr *)&storage_addr, sizeof(storage_addr)) < 0) {
+        perror("Connection to storage server failed");
+        close(backup_storage_sock1);
+        // insert_log(CLIENT, client_conn->socket_fd,backup1_nm_port , CREATE, "Connection failed", 500); // Log failed command
+        return;
+    }
+                printf("EXECUTING COMMAND : %s \n",storage_servers[i].commands[j]);
+                send(backup_storage_sock1, storage_servers[i].commands[j],strlen(storage_servers[i].commands[j]),0);
+             char storage_response[BUFFER_SIZE];
+    int bytes_received = recv(backup_storage_sock1, storage_response, sizeof(storage_response), 0);
+    if (bytes_received < 0) {
+        perror("Failed to receive response from storage server");
+        // insert_log(CLIENT, client_conn->socket_fd, backup1_nm_port, CREATE, "Failed to receive response", 500); // Log failed command
+        close(backup_storage_sock1);
+        return;
+
+    }
+    storage_response[bytes_received] = '\0';
+    printf("Response from storage server: %s\n", storage_response);
+    sleep(1);
+        }
+    }
+}
+}
 // Function to handle each storage server connection in a new thread
 void *handle_storage_server(void *socket_desc) {
     int sock = *(int *)socket_desc;
@@ -1096,6 +1184,8 @@ void *handle_storage_server(void *socket_desc) {
                 storage_servers[i].ss_port == ss_info.ss_port) {
                 storage_servers[i].is_active = 1;
                 printf("Storage Server Reconnected:\n");
+                replay_commands(storage_servers[i].ip,storage_servers[i].port_client);
+                storage_servers[i].command_count=0;
                 mode = 0;
                 break;
             }
@@ -1114,6 +1204,7 @@ void *handle_storage_server(void *socket_desc) {
                 storage_servers[server_count-1].backup_port1=0;
                 strcpy(storage_servers[server_count - 1].backup_ip2, "");
                 storage_servers[server_count-1].backup_port2=0;
+                storage_servers[server_count-1].command_count=0;
                 printf("backup ports and ips are : %s %d %s %d\n",storage_servers[server_count-1].backup_ip1,storage_servers[server_count-1].backup_port1,storage_servers[server_count-1].backup_ip2,storage_servers[server_count-1].backup_port2);
                 char *token = strtok(ss_info.accessible_paths, ",");
                 while (token != NULL) {
@@ -1420,7 +1511,7 @@ printf("%s %d %d %d\n",storage_servers[i].ip,storage_servers[i].port_nm,storage_
                         }
 
                         
-                        char backup_command[BUFFER_SIZE];
+                        char backup_command[5000];
                         snprintf(backup_command, sizeof(backup_command), "Backup %s", file_path);
                         send(backup_sock, backup_command, strlen(backup_command), 0);
                         sleep(2);

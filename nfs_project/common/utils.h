@@ -29,6 +29,8 @@ typedef struct {
     int backup_port1;
     char backup_ip2[INET_ADDRSTRLEN];
     int backup_port2;
+    char commands[1000][5000]; // Array of commands
+    int command_count; 
 } StorageServerInfo;
 
 typedef struct {

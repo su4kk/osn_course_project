@@ -246,7 +246,7 @@ void* handle_nm_request(void* args) {
     backup_data[bytes_received] = '\0';
     printf("Received backup data: %s\n", backup_data);
     // Add your backup handling code here
-    char filepath[BUFFER_SIZE];
+    char filepath[5000];
     snprintf(filepath, sizeof(filepath), "%s/%s", global_dir_path, arg1+2);
     printf("Saving backup data to: %s\n", filepath);
     FILE *backup_file = fopen(filepath, "a");
