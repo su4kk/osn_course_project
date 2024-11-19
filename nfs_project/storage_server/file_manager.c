@@ -144,8 +144,7 @@ void write_file(const char *file_path, int client_socket,char* global_nm_ip,int 
             usleep(500000); // Wait 0.5 seconds
         }
     } else {
-        const char *response = "Data received for synchronous writing";
-        send(client_socket, response, strlen(response), 0);
+        
 
         size_t bytes_written = fwrite(buffer, 1, bytes_received, file);
         if (bytes_written < bytes_received) {
@@ -153,6 +152,8 @@ void write_file(const char *file_path, int client_socket,char* global_nm_ip,int 
             fclose(file);
             return;
         }
+        const char *response = "synchronous writing done";
+        send(client_socket, response, strlen(response), 0);
     }
 
     fclose(file);

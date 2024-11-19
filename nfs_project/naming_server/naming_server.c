@@ -351,7 +351,7 @@ if(backup2_nm_port!=0 && backup2_nm_port!= -1 &&  backupip2[0]!= '\0' )
     
 }
 
-void handle_command_write(ClientConnection *client_conn, char *command, char *arg1) {
+void handle_command_write(ClientConnection *client_conn, char *command, char *arg1, char* arg2) {
     printf("Processing WRITE command for file: %s\n", command);
     printf("Processing WRITE command for file: %s\n", arg1);
     FILEINFO *file_info = find_file_info(file_trie, arg1);
@@ -1102,7 +1102,7 @@ void process_client_command(ClientConnection *client_conn, char *command) {
     if (strcmp(cmd, "READ") == 0) {
         handle_command_read(client_conn, arg1);
     } else if (strncmp(cmd, "write",5) == 0) {
-        handle_command_write(client_conn, command, arg1);
+        handle_command_write(client_conn, command, arg1, arg2);
     } else if (strcmp(cmd, "INFO") == 0) {
         handle_command_info(client_conn, arg1);
     } else if (strcmp(cmd, "STREAM") == 0) {

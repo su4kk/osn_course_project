@@ -167,7 +167,12 @@ void write_file(int sock, const char *file_path) {
     // Now you can interact with the storage server using ss_sock
     // For example, you can send the file content
     char file_request[BUFFER_SIZE];
-    snprintf(file_request, sizeof(file_request), "WRITE %s", file_info.file_path);
+    if (strstr(file_path, " --sync") != NULL) {
+        snprintf(file_request, sizeof(file_request), "WRITE %s --sync", file_info.file_path);
+    }else{
+        snprintf(file_request, sizeof(file_request), "WRITE %s", file_info.file_path);
+    }
+
     printf("FILE REQUEST: %s\n", file_request);
     send(ss_sock, file_request, strlen(file_request), 0);
     char data[MAX_WRITE_SIZE];
