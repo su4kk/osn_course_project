@@ -10,9 +10,13 @@ This project implements a distributed file system with a client-server architect
 2. Any accessible path (file or folder) is available only on one server to remove ambiguity.
 3. File names shall not contain commas, exclamations, and other special characters (excluding `/`).
 4. No file name or path shall contain the substring `--`.
-5. File names should have some extension (e.g., `.txt`).
+5. File names should have some extension (e.g., `.c`).
 6. No two files across all Storage Servers shall have the same absolute path.
 7. Input to the Storage Server: series of files followed by "STOP".
+8. Copy folder and copy files only works upto specific length of folder and files. 
+9. Similar in the case of backup as it works on the idea of copy folder and copy file. 
+10. In copy file the the destination file should exist for caopying the contents of the source file into the dest file.(same the case with folder)
+
 
 ## Dependencies
 
@@ -120,6 +124,8 @@ delete <file_path>
 - `start_naming_server(int port)`: Initialize the Naming Server.
 - `handle_client(void *socket_desc)`: Handle each client connection in a new thread.
 - `main(int argc, char *argv[])`: Main function to start the Naming Server.
+ `replay_commands(const* char ip, int port)`: to handle redundancy.
+
 
 ### [`nfs_project/storage_server/file_manager.c`](nfs_project/storage_server/file_manager.c)
 
