@@ -14,6 +14,14 @@ This project implements a distributed file system with a client-server architect
 6. No two files across all Storage Servers shall have the same absolute path.
 7. Input to the Storage Server: series of files followed by "STOP".
 
+## Dependencies
+
+- `trash-cli`: This tool must be installed to handle file deletions safely. You can install it using the following command:
+
+```sh
+pip install trash-cli
+```
+
 ## Constants
 
 ### [`nfs_project/common/utils.h`](nfs_project/common/utils.h)
