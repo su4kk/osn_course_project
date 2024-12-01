@@ -342,8 +342,7 @@ if (bytes_received4 < 0) {
     // printf("%s\n",original_path);
     const char *updated_path = extract_path(file_path);
     // printf("%s %s \n",original_path,updated_path);
-  snprintf(request12, sizeof(request12), "/bin/echo \"y\" | /usr/bin/unzip -o %s -d %s", original_path,updated_path);
-  //snprintf(request12, sizeof(request12), "unzip %s -d %s", original_path,updated_path);
+  snprintf(request12, sizeof(request12), "unzip %s -d %s", original_path,updated_path);
 //   printf("%s\n",request12);
  
   int l=system(request12);
