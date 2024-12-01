@@ -1,14 +1,14 @@
 #!/bin/bash
 
 # Compile client
-echo "Compiling client..."
-gcc clients/client.c clients/client_utils.c -o clients/client -lportaudio -lsndfile -l pthread
-if [ $? -eq 0 ]; then
-    echo "Client compiled successfully."
-else
-    echo "Failed to compile client."
-    exit 1
-fi
+#echo "Compiling client..."
+#gcc clients/client.c clients/client_utils.c -o clients/client -lportaudio -lsndfile -l pthread
+#if [ $? -eq 0 ]; then
+#    echo "Client compiled successfully."
+#else
+#    echo "Failed to compile client."
+#    exit 1
+#fi
 
 # Compile storage server
 echo "Compiling storage server..."

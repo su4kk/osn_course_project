@@ -757,7 +757,7 @@ void* handle_client_request(void* socket_ptr) {
                 return NULL;
             }
 
-            const char *copy_complete_message = "COPY_COMPLETED";
+            const char *copy_complete_message = "write";
             send(nm_sock, copy_complete_message, strlen(copy_complete_message), 0);
             close(nm_sock);
         }
